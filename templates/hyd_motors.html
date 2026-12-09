@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Hydraulic Motor Calculation{% endblock %}
+{% block page_title %}Hydraulic Motor Calculation{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('hyd_motors', project.order_type) }}
+
+<form method="post" data-autosave>
+<div class="card mb-3">
+  <div class="card-header-green">
+    <i class="bi bi-gear-wide-connected me-2"></i>Hydraulic Load Motors
+    <small class="ms-2 fw-normal opacity-75">(rotary actuators, hydro-motors — leave empty if not applicable)</small>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table calc-table mb-0">
+      <thead>
+        <tr>
+          <th>Motor Name</th>
+          <th>Displacement<br><small>(cc/rev)</small></th>
+          <th>Speed<br><small>(rpm)</small></th>
+          <th>Flow<br><small>(lpm)</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in range(4) %}
+        {% set m = motors[i] if i < motors|length else {} %}
+        <tr>
+          <td><input type="text" name="motor_name_{{ i }}" value="{{ m.name|default('HM-' ~ (i+1)) }}"
+               class="form-control form-control-sm" style="background:#fffde7"></td>
+          <td><input type="number" name="displacement_{{ i }}" data-mrow="{{ i }}"
+               value="{{ m.displacement|default('') }}" step="0.1" placeholder="—"
+               class="form-control form-control-sm" style="text-align:center;background:#fffde7"></td>
+          <td><input type="number" name="speed_{{ i }}" data-mrow="{{ i }}"
+               value="{{ m.speed|default('') }}" step="10" placeholder="—"
+               class="form-control form-control-sm" style="text-align:center;background:#fffde7"></td>
+          <td class="derived text-center" id="mflow_{{ i }}">{{ '%.2f'|format(m.flow_lpm) if m.flow_lpm is defined else '0.00' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between">
+  <a href="{{ url_for('cylinders', pid=project.id) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back
+  </a>
+  <button type="submit" class="btn btn-orange">
+    <i class="bi bi-arrow-right me-1"></i> Save &amp; Next: Power Calculation
+  </button>
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function calcMotorFlow(i) {
+  const disp  = parseFloat(document.querySelector(`[name=displacement_${i}]`)?.value) || 0;
+  const speed = parseFloat(document.querySelector(`[name=speed_${i}]`)?.value) || 0;
+  const el = document.getElementById(`mflow_${i}`);
+  if (el) el.textContent = (disp * speed / 1000).toFixed(2);
+}
+document.querySelectorAll('[data-mrow]').forEach(inp => {
+  inp.addEventListener('input', () => calcMotorFlow(parseInt(inp.dataset.mrow)));
+});
+for (let i = 0; i < 4; i++) calcMotorFlow(i);
+</script>
+{% endblock %}

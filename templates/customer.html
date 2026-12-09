@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Customer Details{% endblock %}
+{% block page_title %}Step 1 — Customer Details{% endblock %}
+{% block head %}
+<style>
+  .picker-results {
+    position: absolute; z-index: 1000; background: #fff;
+    border: 1px solid #ced4da; border-radius: 6px;
+    max-height: 240px; overflow-y: auto;
+    width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.12); display: none;
+  }
+  .picker-wrap { position: relative; }
+  .customer-search-result {
+    cursor: pointer; padding: 6px 10px; border-bottom: 1px solid #eee; font-size: 13px;
+  }
+  .customer-search-result:hover { background: #fff8e1; }
+  .customer-search-result .meta { color: #888; font-size: 11px; }
+</style>
+{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('customer', project.order_type if project else 'calculated') }}
+
+<div class="card" style="max-width:600px">
+  <div class="card-header-orange"><i class="bi bi-person-lines-fill me-2"></i>Project / Customer Information</div>
+  <div class="card-body">
+    <form method="post" data-autosave>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Project No <span class="text-danger">*</span></label>
+          <input type="text" name="project_no" class="form-control"
+                 value="{{ project.project_no if project else '' }}" required placeholder="e.g. CPP-001">
+        </div>
+        <div class="col-md-6 picker-wrap">
+          <label class="form-label fw-semibold">Customer Name <span class="text-danger">*</span></label>
+          <input type="text" name="customer_name" id="customerSearch" class="form-control" autocomplete="off"
+                 value="{{ project.customer_name if project else '' }}" required
+                 placeholder="Search Odoo customers, or type a new name">
+          <div class="picker-results" id="customerResults"></div>
+          <input type="hidden" name="customer_odoo_id" id="customer_odoo_id"
+                 value="{{ project.customer_odoo_id if project and project.customer_odoo_id else '' }}">
+          <small class="text-muted" id="customerHint"></small>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Customer Ref No</label>
+          <input type="text" name="ref_no" class="form-control"
+                 value="{{ project.ref_no if project else '' }}" placeholder="RFQ or PO reference">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Quantity (Sets)</label>
+          <input type="number" name="qty" class="form-control" min="1"
+                 value="{{ project.qty if project else 1 }}">
+        </div>
+      </div>
+      <div class="mt-4 text-end">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary me-2">Cancel</a>
+        <button type="submit" class="btn btn-orange"><i class="bi bi-arrow-right me-1"></i>Next: Order Type</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function escHtml(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+const searchInput = document.getElementById('customerSearch');
+const results = document.getElementById('customerResults');
+const hiddenId = document.getElementById('customer_odoo_id');
+const hint = document.getElementById('customerHint');
+if (hiddenId.value) hint.textContent = 'Linked to Odoo customer record.';
+
+let timer = null;
+searchInput.addEventListener('input', () => {
+  clearTimeout(timer);
+  hiddenId.value = '';
+  hint.textContent = '';
+  const q = searchInput.value.trim();
+  if (q.length < 2) { results.style.display = 'none'; return; }
+  timer = setTimeout(() => {
+    fetch(`/api/customers/search?q=${encodeURIComponent(q)}&limit=20`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) { results.style.display = 'none'; return; }
+        results.innerHTML = '';
+        if (!data.length) {
+          results.innerHTML = '<div class="customer-search-result text-muted">No match in Odoo — will save as a new name</div>';
+          results.style.display = 'block';
+          return;
+        }
+        data.forEach(c => {
+          const div = document.createElement('div');
+          div.className = 'customer-search-result';
+          const metaParts = [c.city, c.email].filter(Boolean);
+          div.innerHTML = `
+            <div class="fw-semibold">${escHtml(c.name)}</div>
+            ${metaParts.length ? `<div class="meta">${escHtml(metaParts.join(' · '))}</div>` : ''}`;
+          div.addEventListener('click', () => {
+            searchInput.value = c.name;
+            hiddenId.value = c.odoo_id;
+            hint.textContent = 'Linked to Odoo customer record.';
+            results.style.display = 'none';
+          });
+          results.appendChild(div);
+        });
+        results.style.display = 'block';
+      })
+      .catch(() => { results.style.display = 'none'; });
+  }, 300);
+});
+document.addEventListener('click', e => {
+  if (!results.contains(e.target) && e.target !== searchInput) results.style.display = 'none';
+});
+</script>
+{% endblock %}

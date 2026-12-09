@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Guided Call{% endblock %}
+{% block page_title %}Guided Call — Live Customer Q&amp;A{% endblock %}
+{% block head %}
+<style>
+  .chat-thread {
+    height: 440px; overflow-y: auto; padding: 16px;
+    background: #f7f7f5; border-radius: 0 0 8px 8px;
+  }
+  .bubble {
+    max-width: 82%; padding: 9px 13px; border-radius: 14px;
+    margin-bottom: 10px; font-size: 13px; line-height: 1.45;
+    white-space: pre-line; word-wrap: break-word;
+  }
+  .bubble.app {
+    background: #fff; border: 1px solid #e3e3e0;
+    border-bottom-left-radius: 4px; margin-right: auto;
+  }
+  .bubble.se {
+    background: var(--bjfp-orange); color: #fff;
+    border-bottom-right-radius: 4px; margin-left: auto;
+  }
+  .bubble.sys {
+    background: transparent; color: #999; font-size: 11px;
+    text-align: center; max-width: 100%; margin: 4px auto;
+  }
+  .quick-replies { display: flex; flex-wrap: wrap; gap: 8px; }
+  .quick-reply {
+    border: 1.5px solid var(--bjfp-orange); color: var(--bjfp-orange);
+    background: #fff; border-radius: 20px; padding: 5px 14px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: background .12s, color .12s;
+  }
+  .quick-reply:hover { background: var(--bjfp-orange); color: #fff; }
+  .captured-item {
+    display: flex; justify-content: space-between;
+    padding: 6px 12px; border-bottom: 1px solid #f0f0ee; font-size: 12px;
+  }
+  .captured-item .cv { font-weight: 700; }
+  #chatInput:disabled { background: #f0f0ee; }
+</style>
+{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('order_type', project.order_type) }}
+
+<div class="row g-3">
+  <!-- Chat column -->
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header-orange d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-headset me-2"></i>Ask the customer, type the answer</span>
+        <button type="button" id="btnRestart" class="btn btn-sm py-0"
+                style="background:#fff3;color:#fff;font-size:11px">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Start Over
+        </button>
+      </div>
+      <div class="chat-thread" id="chatThread"></div>
+      <div class="p-3 border-top">
+        <div class="quick-replies mb-2" id="quickReplies"></div>
+        <div class="input-group input-group-sm">
+          <input type="text" id="chatInput" class="form-control"
+                 placeholder="Type the customer's answer…" autocomplete="off">
+          <button class="btn btn-orange" id="btnSend" type="button">
+            <i class="bi bi-send me-1"></i>Send
+          </button>
+        </div>
+        <div class="d-flex gap-3 mt-2">
+          <a href="#" id="btnBack" class="text-muted" style="font-size:12px">
+            <i class="bi bi-arrow-left me-1"></i>Back (change last answer)
+          </a>
+          <a href="#" id="btnSkip" class="text-muted" style="font-size:12px;display:none">
+            <i class="bi bi-skip-forward me-1"></i>Skip this question
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Captured-so-far panel -->
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header-green"><i class="bi bi-clipboard-check me-2"></i>Captured So Far</div>
+      <div id="capturedPanel">
+        <div class="text-muted text-center py-4" style="font-size:12px">
+          Answers will appear here as you go —<br>read them back to the customer to confirm.
+        </div>
+      </div>
+    </div>
+    <div class="alert alert-light border mt-3" style="font-size:11.5px">
+      <i class="bi bi-lightbulb me-1"></i>
+      Bore &amp; rod sizes are <strong>suggested automatically</strong> from load and
+      pressure — you can fine-tune them on the Cylinder Calc page afterwards.
+      Pump &amp; motor selection comes next, while the customer is still on the line.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const BOOT = {{ boot|tojson }};
+const PID = {{ project.id }};
+
+const thread = document.getElementById('chatThread');
+const quick = document.getElementById('quickReplies');
+const input = document.getElementById('chatInput');
+const btnSend = document.getElementById('btnSend');
+const btnSkip = document.getElementById('btnSkip');
+const btnBack = document.getElementById('btnBack');
+const captured = document.getElementById('capturedPanel');
+
+let current = BOOT.current;
+let busy = false;
+
+function addBubble(role, text) {
+  const div = document.createElement('div');
+  div.className = 'bubble ' + role;
+  div.textContent = text;
+  thread.appendChild(div);
+  thread.scrollTop = thread.scrollHeight;
+}
+
+function renderCaptured(items) {
+  if (!items || !items.length) return;
+  captured.innerHTML = items.map(f =>
+    `<div class="captured-item"><span>${f.label}</span><span class="cv">${f.value}</span></div>`
+  ).join('');
+}
+
+function renderCurrent() {
+  quick.innerHTML = '';
+  if (!current) { input.disabled = true; btnSend.disabled = true; btnSkip.style.display='none'; return; }
+  (current.choices || []).forEach(c => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'quick-reply';
+    b.textContent = c.label;
+    b.addEventListener('click', () => send(c.id, c.label));
+    quick.appendChild(b);
+  });
+  const textOk = current.allow_text;
+  input.disabled = !textOk;
+  btnSend.disabled = !textOk;
+  input.placeholder = current.placeholder || (textOk ? "Type the customer's answer…" : 'Pick an option above');
+  btnSkip.style.display = current.skippable ? '' : 'none';
+  if (textOk) input.focus();
+}
+
+function send(value, displayText, skip=false) {
+  if (busy) return;
+  busy = true;
+  addBubble('se', skip ? '(skipped)' : (displayText || value));
+  fetch(`/api/chat/${PID}/answer`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(skip ? {skip: true} : {text: value})
+  })
+  .then(r => r.json())
+  .then(data => {
+    busy = false;
+    renderCaptured(data.captured);
+    if (data.done) {
+      addBubble('app', data.message);
+      addBubble('sys', 'Opening pump & motor selection…');
+      current = null; renderCurrent();
+      setTimeout(() => { window.location = data.redirect; }, 2200);
+      return;
+    }
+    if (!data.ok) {
+      addBubble('app', data.error);
+      current = data.current; renderCurrent();
+      return;
+    }
+    current = data.current;
+    addBubble('app', current.question);
+    renderCurrent();
+  })
+  .catch(() => { busy = false; addBubble('sys', 'Network error — try again.'); });
+}
+
+btnSend.addEventListener('click', () => {
+  const v = input.value.trim();
+  if (!v) return;
+  input.value = '';
+  send(v);
+});
+input.addEventListener('keydown', e => { if (e.key === 'Enter') btnSend.click(); });
+btnSkip.addEventListener('click', e => { e.preventDefault(); send(null, null, true); });
+
+btnBack.addEventListener('click', e => {
+  e.preventDefault();
+  if (busy) return;
+  busy = true;
+  fetch(`/api/chat/${PID}/back`, {method: 'POST'})
+    .then(r => r.json())
+    .then(data => {
+      busy = false;
+      if (!data.ok) { addBubble('sys', data.error); return; }
+      addBubble('sys', '— went back one question —');
+      current = data.current;
+      addBubble('app', current.question);
+      renderCaptured(data.captured);
+      renderCurrent();
+    })
+    .catch(() => { busy = false; });
+});
+
+document.getElementById('btnRestart').addEventListener('click', () => {
+  if (!confirm('Start the call over? The current conversation will be kept in history.')) return;
+  fetch(`/api/chat/${PID}/restart`, {method: 'POST'})
+    .then(r => r.json())
+    .then(() => window.location.reload());
+});
+
+// Bootstrap: replay history, render current question state
+BOOT.messages.forEach(m => addBubble(m.role === 'se' ? 'se' : 'app', m.text));
+renderCaptured(BOOT.captured);
+renderCurrent();
+</script>
+{% endblock %}

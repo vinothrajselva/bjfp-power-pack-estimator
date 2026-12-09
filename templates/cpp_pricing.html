@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Compact Power Pack Pricing{% endblock %}
+{% block page_title %}Compact Power Pack Pricing{% endblock %}
+{% block head %}
+<style>
+  .cpp-table td, .cpp-table th { font-size: 12.5px; vertical-align: top; }
+  .cpp-table th { background: #f1f1ee; }
+  .cpp-table select { font-size: 12.5px; min-width: 170px; }
+  .comp-line { font-size: 11.5px; color: #555; white-space: nowrap; }
+  .comp-line.unlinked { color: #c62828; }
+  .model-code-box {
+    font-family: monospace; font-size: 15px; font-weight: 700;
+    background: #fff8e1; border: 1px solid #ffcc80; border-radius: 6px;
+    padding: 8px 12px; word-break: break-all;
+  }
+  .dp-badge { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 6px; }
+  .dp-badge.dp { background: #e8f5e9; color: var(--bjfp-green); }
+  .dp-badge.ndp { background: #f1f1ee; color: #888; }
+  tr.loading td { opacity: .5; }
+</style>
+{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('cpp', 'cpp') }}
+
+<div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+  <div class="flex-grow-1">
+    <div class="text-muted" style="font-size:11px">Model Code</div>
+    <div class="model-code-box" id="modelCode">—</div>
+  </div>
+  <div class="text-end">
+    <div class="text-muted" style="font-size:11px">BOM Cost (live from Odoo)</div>
+    <div style="font-size:22px;font-weight:700;color:var(--bjfp-orange)" id="grandTotal">₹0</div>
+    <div class="text-muted" style="font-size:11px" id="priceSource"></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table table-sm table-bordered mb-0 cpp-table">
+      <thead>
+        <tr>
+          <th style="width:150px">Heading</th>
+          <th style="width:190px">Model Code</th>
+          <th>Description</th>
+          <th>Comp. Model (Odoo)</th>
+          <th style="width:110px" class="text-end">Price</th>
+          <th style="width:55px"></th>
+        </tr>
+      </thead>
+      <tbody id="cppBody">
+        {% for h in catalog %}
+        <tr data-heading="{{ h.id }}">
+          <td class="fw-semibold">{{ h.name }}</td>
+          <td>
+            <select class="form-select form-select-sm cpp-select" data-heading="{{ h.id }}">
+              <option value="">—</option>
+              {% for o in h.options %}
+              <option value="{{ o.id }}" {% if selections[h.id|string] == o.id %}selected{% endif %}>
+                {{ o.model_code }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td class="desc"></td>
+          <td class="comps"></td>
+          <td class="price text-end fw-semibold"></td>
+          <td class="text-center"><span class="dp-badge {{ 'dp' if h.is_dp else 'ndp' }}">{{ 'DP' if h.is_dp else 'NDP' }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3" id="depCard" style="display:none">
+  <div class="card-header-green"><i class="bi bi-diagram-3 me-2"></i>Auto-added dependent items (BOM Auto-Add Rules)</div>
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0 cpp-table">
+      <thead><tr><th>Item</th><th>Rule</th><th class="text-end">Qty</th><th class="text-end">Unit</th><th class="text-end">Total</th></tr></thead>
+      <tbody id="depBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert alert-warning py-2" id="unpricedWarn" style="display:none;font-size:12.5px">
+  <i class="bi bi-exclamation-triangle me-1"></i>
+  Some selected options have no Odoo product linked yet, so they show ₹0:
+  <strong id="unpricedList"></strong>.
+  Link them in <a href="{{ url_for('cpp_catalog') }}">Compact PP Catalog</a>.
+</div>
+
+<form method="post" id="cppForm" data-autosave>
+  <input type="hidden" name="selections" id="selectionsField">
+  <div class="d-flex justify-content-between">
+    <a href="{{ url_for('order_type', pid=project.id) }}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Back
+    </a>
+    <button type="submit" class="btn btn-orange">
+      <i class="bi bi-arrow-right me-1"></i> Build BOM &amp; Continue
+    </button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const fmt = n => '₹' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
+function esc(s) { return (s || '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function currentSelections() {
+  const sel = {};
+  document.querySelectorAll('.cpp-select').forEach(s => { sel[s.dataset.heading] = s.value ? parseInt(s.value) : null; });
+  return sel;
+}
+
+let reqSeq = 0;
+function refresh() {
+  const sel = currentSelections();
+  document.getElementById('selectionsField').value = JSON.stringify(sel);
+  document.querySelectorAll('#cppBody tr').forEach(tr => tr.classList.add('loading'));
+  const my = ++reqSeq;
+  fetch('/api/cpp/quote', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                           body: JSON.stringify({selections: sel})})
+    .then(r => r.json())
+    .then(q => {
+      if (my !== reqSeq) return;
+      document.querySelectorAll('#cppBody tr').forEach(tr => tr.classList.remove('loading'));
+      if (q.error) { document.getElementById('priceSource').textContent = 'Error: ' + q.error; return; }
+      const unpriced = [];
+      let anyCache = false;
+      q.rows.forEach(r => {
+        const tr = document.querySelector(`#cppBody tr[data-heading="${r.heading_id}"]`);
+        tr.querySelector('.desc').textContent = r.description;
+        tr.querySelector('.comps').innerHTML = r.components.map(c => {
+          if (c.source === 'cache') anyCache = true;
+          return `<div class="comp-line ${c.linked ? '' : 'unlinked'}">${esc(c.name)}`
+            + (c.qty !== 1 ? ` × ${c.qty}` : '')
+            + (!c.linked ? ' — <em>not linked to Odoo</em>'
+               : c.unit_price === 0 ? ' — <em class="text-warning">₹0 cost in Odoo</em>'
+               : ` — ${fmt(c.total)}`) + `</div>`;
+        }).join('') || (r.unpriced ? '<span class="comp-line unlinked"><em>No Odoo components defined</em></span>' : '');
+        tr.querySelector('.price').textContent = r.option_id ? fmt(r.price) : '';
+        if (r.unpriced) unpriced.push(r.model_code);
+      });
+      const depBody = document.getElementById('depBody');
+      depBody.innerHTML = q.dependents.map(d =>
+        `<tr><td>${esc(d.name)}${d.linked ? '' : ' <em class="text-danger">(price from rule)</em>'}</td>
+             <td class="text-muted">${esc(d.rule_name)}</td>
+             <td class="text-end">${d.qty}</td><td class="text-end">${fmt(d.unit_price)}</td>
+             <td class="text-end fw-semibold">${fmt(d.total)}</td></tr>`).join('');
+      document.getElementById('depCard').style.display = q.dependents.length ? '' : 'none';
+      document.getElementById('modelCode').textContent = q.model_code;
+      document.getElementById('grandTotal').textContent = fmt(q.total);
+      document.getElementById('priceSource').textContent =
+        anyCache ? 'Odoo unreachable for some items — using cached prices' : 'Prices read live from Odoo';
+      document.getElementById('unpricedWarn').style.display = unpriced.length ? '' : 'none';
+      document.getElementById('unpricedList').textContent = unpriced.join(', ');
+    })
+    .catch(() => { document.getElementById('priceSource').textContent = 'Network error'; });
+}
+
+document.querySelectorAll('.cpp-select').forEach(s => s.addEventListener('change', refresh));
+refresh();
+</script>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Summary{% endblock %}
+{% block page_title %}Summary{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('summary', project.order_type) }}
+
+<!-- Top stat cards -->
+<div class="row g-3 mb-3">
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="summary-stat">{{ '%.2f'|format(power.max_flow_lpm|default(0)) }}</div>
+      <div class="summary-label">System Flow</div>
+      <small class="text-muted">LPM</small>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="summary-stat" style="color:var(--bjfp-green)">{{ '%.1f'|format(power.max_pressure_bar|default(0)) }}</div>
+      <div class="summary-label">System Pressure</div>
+      <small class="text-muted">Bar</small>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="summary-stat">{{ '%.2f'|format(power.installed_kw|default(0)) }}</div>
+      <div class="summary-label">Installed Power</div>
+      <small class="text-muted">kW</small>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="summary-stat" style="color:var(--bjfp-green)">{{ power.std_motor_kw|default('—') }}</div>
+      <div class="summary-label">Recommended Motor</div>
+      <small class="text-muted">kW</small>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <!-- Power Calculation Detail -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header-green"><i class="bi bi-lightning-charge me-2"></i>Power Calculation</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <tbody>
+            {% if power.pump_name %}
+            <tr class="table-light">
+              <td colspan="2">
+                <strong>Pump:</strong> {{ power.pump_name }}
+                {% if power.pump_code %}<span class="text-muted">({{ power.pump_code }})</span>{% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td>Pump Displacement</td>
+              <td><strong>{{ power.pump_displacement }} cc/rev</strong></td>
+            </tr>
+            <tr>
+              <td>Motor Speed</td>
+              <td>{{ power.pump_speed }} rpm</td>
+            </tr>
+            {% endif %}
+            <tr class="table-warning">
+              <td class="fw-semibold">Pump Flow</td>
+              <td class="fw-semibold">{{ '%.3f'|format(power.pump_flow|default(power.max_flow_lpm|default(0))) }} LPM</td>
+            </tr>
+            <tr class="table-warning">
+              <td class="fw-semibold">System Pressure</td>
+              <td class="fw-semibold">{{ '%.1f'|format(power.manual_pressure_bar|default(power.max_pressure_bar|default(0))) }} Bar
+                &nbsp;|&nbsp; {{ '%.2f'|format((power.manual_pressure_bar|default(power.max_pressure_bar|default(0))) * 1.0197) }} kg/cm²
+              </td>
+            </tr>
+            <tr>
+              <td>Efficiency (η)</td>
+              <td>{{ power.efficiency|default(0.75) }}</td>
+            </tr>
+            <tr>
+              <td>Theoretical Power <small class="text-muted">(÷ η)</small></td>
+              <td>{{ '%.3f'|format(power.theoretical_kw|default(0)) }} ÷ {{ power.efficiency|default(0.75) }}
+                = <strong>{{ '%.3f'|format(power.installed_kw|default(0)) }} kW</strong></td>
+            </tr>
+            <tr class="table-danger">
+              <td class="fw-semibold">Installed Power</td>
+              <td class="fw-semibold">
+                {{ '%.3f'|format(power.installed_kw|default(0)) }} kW &nbsp;/&nbsp;
+                {{ '%.3f'|format(power.installed_hp|default(0)) }} HP
+              </td>
+            </tr>
+            <tr class="table-success">
+              <td class="fw-semibold">&#x2714; Recommended Motor</td>
+              <td class="fw-semibold" style="font-size:15px">
+                <strong>{{ power.std_motor_kw|default('—') }} kW</strong>
+                &nbsp;/&nbsp; {{ power.std_motor_hp|default('—') }} HP
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cylinder Flow Reference -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header-orange"><i class="bi bi-table me-2"></i>Cylinder Flow Reference</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Cylinder</th>
+              <th>Flow H.E (lpm)</th>
+              <th>Flow R.E (lpm)</th>
+              <th>Pressure</th>
+              <th>Valve</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in cylinders %}
+            <tr>
+              <td>{{ c.name }}</td>
+              <td>{{ '%.2f'|format(c.flow_he|default(0)) }}</td>
+              <td>{{ '%.2f'|format(c.flow_re|default(0)) }}</td>
+              <td>{{ '%.1f'|format(c.p_he|default(0)) }} kg/cm²</td>
+              <td><span class="badge badge-green">{{ c.valve_size|default('-') }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted text-center">No cylinders configured</td></tr>
+            {% endfor %}
+            {% for m in motors %}
+            {% if m.displacement %}
+            <tr class="table-info">
+              <td>{{ m.name }} <small>(motor)</small></td>
+              <td colspan="2">{{ '%.2f'|format(m.flow_lpm|default(0)) }} lpm</td>
+              <td>—</td><td>—</td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+
+        {% if power.cyl_max_flow_lpm %}
+        <div class="px-3 py-2" style="background:#e3f2fd;font-size:12px;border-top:1px solid #dee2e6">
+          <strong>Cyl. required flow:</strong> {{ '%.2f'|format(power.cyl_max_flow_lpm) }} lpm &nbsp;|&nbsp;
+          <strong>Cyl. max pressure:</strong> {{ '%.1f'|format(power.cyl_max_pressure_bar) }} Bar
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between">
+  <a href="{{ url_for('power_calc', pid=project.id) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back: Edit Pump
+  </a>
+  <a href="{{ url_for('components', pid=project.id) }}" class="btn btn-orange">
+    <i class="bi bi-arrow-right me-1"></i> Next: Select Components
+  </a>
+</div>
+{% endblock %}

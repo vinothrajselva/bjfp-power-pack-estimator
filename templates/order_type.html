@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Order Type{% endblock %}
+{% block page_title %}Order Type{% endblock %}
+{% block head %}
+<style>
+  .order-type-card { border: 2px solid #dee2e6; transition: border-color .15s, box-shadow .15s; }
+  .order-type-card:hover { border-color: var(--bjfp-orange); }
+  .order-type-card:has(input:checked) { border-color: var(--bjfp-orange); box-shadow: 0 0 0 3px rgba(255,140,0,.15); }
+</style>
+{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('order_type', project.order_type) }}
+
+<form method="post" data-autosave>
+  <div class="row g-3" style="max-width:1400px">
+    <div class="col-md-3">
+      <label class="order-type-card card h-100 p-3" style="cursor:pointer">
+        <input type="radio" name="order_type" value="calculated" class="form-check-input mb-2"
+               {% if project.order_type != 'direct' %}checked{% endif %}>
+        <div class="card-header-green mb-2"><i class="bi bi-calculator me-2"></i>Calculated Order</div>
+        <p class="text-muted mb-0" style="font-size:13px">
+          Enter cylinder specs and pump/motor details — the app calculates flow, pressure,
+          and recommended motor power for you. Goes through Cylinders → Motors → Power → Components.
+        </p>
+      </label>
+    </div>
+    <div class="col-md-3">
+      <label class="order-type-card card h-100 p-3" style="cursor:pointer">
+        <input type="radio" name="order_type" value="direct" class="form-check-input mb-2"
+               {% if project.order_type == 'direct' %}checked{% endif %}>
+        <div class="card-header-orange mb-2"><i class="bi bi-lightning-charge me-2"></i>Direct Input</div>
+        <p class="text-muted mb-0" style="font-size:13px">
+          Skip the cylinder and motor calculation screens entirely. Jump straight to
+          Components, where you manually search and add the pump, motor, and every
+          BOM item yourself.
+        </p>
+      </label>
+    </div>
+    <div class="col-md-3">
+      <a href="{{ url_for('chat', pid=project.id) }}"
+         class="order-type-card card h-100 p-3 d-block text-decoration-none">
+        <span class="badge badge-orange mb-2" style="width:fit-content">
+          <i class="bi bi-headset me-1"></i>Customer on the line?
+        </span>
+        <div class="card-header-green mb-2" style="background:var(--bjfp-orange)">
+          <i class="bi bi-chat-dots me-2"></i>Guided Call (Chat)
+        </div>
+        <p class="text-muted mb-0" style="font-size:13px">
+          The app asks the questions — you relay them to the customer over the phone
+          and type the answers. It classifies the application, captures load, stroke,
+          speed &amp; pressure, then jumps straight to pump &amp; motor selection with
+          everything calculated.
+        </p>
+      </a>
+    </div>
+    <div class="col-md-3">
+      <a href="{{ url_for('cpp_pricing', pid=project.id) }}"
+         class="order-type-card card h-100 p-3 d-block text-decoration-none">
+        <span class="badge badge-green mb-2" style="width:fit-content">
+          <i class="bi bi-stopwatch me-1"></i>Quick workout
+        </span>
+        <div class="card-header-green mb-2">
+          <i class="bi bi-ui-checks-grid me-2"></i>Compact Power Pack Pricing
+        </div>
+        <p class="text-muted mb-0" style="font-size:13px">
+          Pick each component from a dropdown (Series, Type, Motor, Pump, Tank, valves…).
+          The app builds the model code and full BOM — dependent items included — with
+          every price read live from Odoo.
+        </p>
+      </a>
+    </div>
+  </div>
+
+  <div class="mt-4 d-flex justify-content-between" style="max-width:1400px">
+    <a href="{{ url_for('customer', pid=project.id) }}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Back
+    </a>
+    <button type="submit" class="btn btn-orange">
+      <i class="bi bi-arrow-right me-1"></i> Continue
+    </button>
+  </div>
+</form>
+{% endblock %}

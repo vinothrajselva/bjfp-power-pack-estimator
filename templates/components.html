@@ -1,0 +1,553 @@
+{% extends "base.html" %}
+{% block title %}Component Selection{% endblock %}
+{% block page_title %}Select Components &amp; Build BOM{% endblock %}
+{% block head %}
+<style>
+  .product-search-result {
+    cursor: pointer; padding: 6px 10px; border-bottom: 1px solid #eee;
+    font-size: 12px; transition: background .12s;
+  }
+  .product-search-result:hover { background: #fff8e1; }
+  .product-search-result .code { color: #888; font-size: 11px; }
+  .product-search-result .price { color: var(--bjfp-orange); font-weight: 600; }
+  .product-search-result .qty { color: var(--bjfp-green); }
+  .product-search-result.no-price { background: #fdecea; }
+  .product-search-result.no-price:hover { background: #fadbd8; }
+  .no-price-badge { background: #dc3545; color: #fff; font-size: 10px; }
+  .tag-badge { background: #e7e3df; color: #5a4a3a; font-size: 10px; font-weight: 500; }
+  .bom-row.no-price td:first-child { box-shadow: inset 4px 0 #dc3545; }
+  .bom-row.no-price .price-input { border-color: #dc3545; background: #fdecea; }
+  .tag-result { cursor: pointer; padding: 6px 10px; border-bottom: 1px solid #eee; font-size: 12px; }
+  .tag-result:hover { background: #fff8e1; }
+  #searchResults, #tagResults {
+    position: absolute; z-index: 1000; background: #fff;
+    border: 1px solid #ced4da; border-radius: 6px;
+    max-height: 280px; overflow-y: auto;
+    width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.12);
+  }
+  .bom-row td { vertical-align: middle; font-size: 12px; }
+  .bom-row input { font-size: 12px; }
+  .key-badge { font-size: 10px; }
+</style>
+{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('components', project.order_type) }}
+
+{% if not odoo_cfg and cache_count == 0 %}
+<div class="alert alert-warning">
+  <i class="bi bi-exclamation-triangle me-2"></i>
+  Odoo is not connected and no product cache exists.
+  <a href="{{ url_for('odoo_settings') }}">Configure Odoo connection first</a>, then come back to select components.
+  You can also add items manually below.
+</div>
+{% elif cache_count > 0 %}
+<div class="alert alert-success py-2">
+  <i class="bi bi-check-circle me-2"></i>
+  {{ cache_count }} products available from Odoo cache. Search below to add items.
+</div>
+{% endif %}
+
+<!-- BOM revision -->
+{% if not project.auto_bom %}
+<div class="alert alert-warning d-flex align-items-center gap-3 flex-wrap py-2">
+  <i class="bi bi-clock-history fs-5"></i>
+  <div class="flex-grow-1" style="font-size:13px">
+    <strong>This BOM was made before automatic accessories</strong> and is left as it was.
+    Create the next revision to add every required accessory automatically — the current BOM is kept as
+    Rev {{ project.bom_revision or 0 }}.
+  </div>
+  <form method="post" action="{{ url_for('bom_revision', pid=project.id) }}"
+        onsubmit="return confirm('Save the current BOM as Rev {{ project.bom_revision or 0 }} and create Rev {{ (project.bom_revision or 0) + 1 }} with automatic accessories?');">
+    <button class="btn btn-sm btn-orange"><i class="bi bi-arrow-repeat me-1"></i>
+      Update → Rev {{ (project.bom_revision or 0) + 1 }}</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- Power pack type: decides which BOM auto-add rules apply -->
+<div class="alert py-2 mb-3 d-flex align-items-center gap-2 flex-wrap"
+     style="background:#fff8e1;border:1px solid #ffcc80;font-size:13px">
+  <i class="bi bi-box-seam"></i><strong>Power Pack Type:</strong>
+  <select id="packTypeSel" class="form-select form-select-sm" style="width:auto"
+          {% if project.order_type == 'cpp' %}disabled{% endif %}>
+    <option value="" {% if not project.pack_type %}selected{% endif %}>— not selected —</option>
+    <option value="compact" {% if project.pack_type == 'compact' %}selected{% endif %}>Compact Power Pack</option>
+    <option value="standard" {% if project.pack_type == 'standard' %}selected{% endif %}>Standard Power Pack (Bell Housing)</option>
+  </select>
+  {% if project.auto_bom %}
+  <small class="text-muted" id="packTypeHint">
+    {% if project.pack_type %}Accessories for this type are added to the BOM automatically.
+    {% else %}<span class="text-danger fw-semibold">Select Compact or Standard to auto-add accessories.</span>{% endif %}
+  </small>
+  {% endif %}
+  <span class="ms-auto badge text-bg-light border" title="BOM revision">Rev {{ project.bom_revision or 0 }}</span>
+</div>
+
+<!-- Search bar -->
+<div class="card mb-3">
+  <div class="card-header-green"><i class="bi bi-search me-2"></i>Search Odoo Products</div>
+  <div class="card-body">
+    <div class="row g-2 align-items-start">
+      <div class="col-md-8" style="position:relative">
+        <label class="form-label small fw-semibold mb-1">Product name or code</label>
+        <div class="input-group">
+          <span class="input-group-text d-none" id="activeTag" style="font-size:12px">
+            <i class="bi bi-tag-fill me-1"></i><span id="activeTagName"></span>
+            <button type="button" class="btn-close ms-2" style="font-size:9px" id="clearTag" title="Clear tag filter"></button>
+          </span>
+          <input type="text" id="productSearch" class="form-control"
+                 placeholder="Type product name or code (e.g. gear pump, solenoid valve)…"
+                 autocomplete="off">
+        </div>
+        <div id="searchResults" style="display:none"></div>
+        <small class="text-muted">Click a result to add it to the BOM. Mark key components with the ★ checkbox.
+          <span class="badge no-price-badge">No price</span> = Odoo cost is ₹0.</small>
+      </div>
+      <div class="col-md-4" style="position:relative">
+        <label class="form-label small fw-semibold mb-1"><i class="bi bi-tags me-1"></i>Product Tag</label>
+        <input type="text" id="tagSearch" class="form-control"
+               placeholder="Search tag (e.g. Filter-20lpm)…" autocomplete="off">
+        <div id="tagResults" style="display:none"></div>
+        <small class="text-muted">Pick a tag — its items appear in the product list on the left.</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-danger py-2" id="noPriceWarn" style="display:none;font-size:12.5px">
+  <i class="bi bi-exclamation-triangle me-1"></i><strong id="noPriceCount"></strong> without a price (₹0) —
+  highlighted in red below. Enter a price here or set the cost in Odoo.
+</div>
+
+<div class="alert alert-warning py-2" id="autoNotices" style="font-size:12.5px;{% if not auto_notices %}display:none{% endif %}">
+  {% for n in auto_notices or [] %}<div><i class="bi bi-hand-index me-1"></i>{{ n }}</div>{% endfor %}
+</div>
+
+<!-- BOM Table -->
+<form method="post" id="bomForm" data-autosave data-autosave-dirty>
+<div class="card mb-3">
+  <div class="card-header-orange d-flex align-items-center gap-2">
+    <i class="bi bi-list-check me-1"></i>Bill of Materials
+    <span class="ms-auto"></span>
+    <button type="button" id="toggleCombined" class="btn btn-sm" style="background:#fff2;color:#fff">
+      <i class="bi bi-layers"></i> Combined view
+    </button>
+    <button type="button" id="addBlankRow" class="btn btn-sm" style="background:#fff2;color:#fff">
+      <i class="bi bi-plus"></i> Add Row Manually
+    </button>
+  </div>
+  <div class="card-body p-0">
+    {% if project.auto_bom %}
+    <div class="px-3 py-1 d-flex gap-3 align-items-center" style="font-size:11.5px;background:#fafaf8;border-bottom:1px solid #eee">
+      <span><span class="badge badge-orange key-badge">Auto</span> added by a rule — reason shown under the item</span>
+      <span><span class="badge text-bg-secondary key-badge">Auto · edited</span> you changed it, rules won't touch it</span>
+      <a href="#" id="restoreAuto" class="ms-auto" {% if not excluded_count %}style="display:none"{% endif %}>
+        <i class="bi bi-arrow-counterclockwise"></i> Restore removed auto items (<span id="exclCount">{{ excluded_count }}</span>)</a>
+    </div>
+    {% endif %}
+    <div class="table-responsive">
+    <table class="table mb-0" id="bomTable">
+      <thead class="table-light">
+        <tr>
+          <th style="width:30px">★ Key</th>
+          <th style="width:40px">#</th>
+          <th style="width:120px">Item Code</th>
+          <th>Description</th>
+          <th style="width:70px">Qty</th>
+          <th style="width:100px">Unit Price (₹)</th>
+          <th style="width:100px">Total (₹)</th>
+          <th style="width:36px"></th>
+        </tr>
+      </thead>
+      <tbody id="bomBody"></tbody>
+      <tfoot>
+        <tr class="table-light">
+          <td colspan="6" class="text-end fw-bold">BOM Total:</td>
+          <td class="text-end fw-bold" id="bomTotal">₹0.00</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- Combined (read-only) view: same items merged, with every reason listed -->
+<div class="card mb-3" id="combinedCard" style="display:none">
+  <div class="card-header-green d-flex align-items-center">
+    <i class="bi bi-layers me-2"></i>Combined view — same item totalled, reasons listed
+    <small class="ms-auto opacity-75">read-only · the BOM above stays separate</small>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0" style="font-size:12px">
+      <thead class="table-light"><tr><th>Item</th><th class="text-end" style="width:70px">Qty</th>
+        <th class="text-end" style="width:100px">Unit</th><th class="text-end" style="width:100px">Total</th>
+        <th>Why it's in the BOM</th></tr></thead>
+      <tbody id="combinedBody"></tbody>
+    </table>
+  </div>
+</div>
+
+{% if project.bom_history %}
+<div class="card mb-3">
+  <div class="card-header-green" style="background:#6c757d"><i class="bi bi-clock-history me-2"></i>Previous BOM revisions</div>
+  <div class="card-body p-0">
+    {% for h in project.bom_history|reverse %}
+    <details class="px-3 py-2 border-bottom" style="font-size:12px">
+      <summary><strong>Rev {{ h.rev }}</strong> — saved {{ h.saved_at }}{% if h.note %} · {{ h.note }}{% endif %}
+        · {{ h.bom_items|length }} items · ₹{{ '%.2f'|format(h.bom_items|sum(attribute='total')) }}</summary>
+      <table class="table table-sm mb-0 mt-2">
+        {% for b in h.bom_items %}
+        <tr><td>{{ b.name }}</td><td class="text-end">{{ b.qty }}</td>
+            <td class="text-end">₹{{ '%.2f'|format(b.total or 0) }}</td></tr>
+        {% endfor %}
+      </table>
+    </details>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="d-flex justify-content-between">
+  <a href="{{ url_for('order_type', pid=project.id) if project.order_type == 'direct' else (url_for('cpp_pricing', pid=project.id) if project.order_type == 'cpp' else url_for('summary', pid=project.id)) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back
+  </a>
+  <button type="submit" class="btn btn-orange">
+    <i class="bi bi-arrow-right me-1"></i> Next: Costing
+  </button>
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const AUTO_BOM = {{ 'true' if project.auto_bom else 'false' }};
+const INITIAL = {{ bom_items | tojson }};
+const bomBody = document.getElementById('bomBody');
+const searchInput = document.getElementById('productSearch');
+const resultsDiv = document.getElementById('searchResults');
+let searchTimer = null;
+
+function escHtml(s) {
+  return (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Product search (optionally limited to one Odoo product tag) ──────
+let activeTag = null;   // {id, name}
+const tagInput = document.getElementById('tagSearch');
+const tagDiv = document.getElementById('tagResults');
+let tagTimer = null, searchSeq = 0;
+
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = searchInput.value.trim();
+  if (q.length < 2 && !activeTag) { resultsDiv.style.display = 'none'; return; }
+  searchTimer = setTimeout(() => fetchProducts(q), 300);
+});
+searchInput.addEventListener('focus', () => { if (activeTag) fetchProducts(searchInput.value.trim()); });
+document.addEventListener('click', e => {
+  if (!resultsDiv.contains(e.target) && e.target !== searchInput) resultsDiv.style.display = 'none';
+  if (!tagDiv.contains(e.target) && e.target !== tagInput) tagDiv.style.display = 'none';
+});
+function fetchProducts(q) {
+  const my = ++searchSeq;
+  const url = `/api/products/search?q=${encodeURIComponent(q)}&limit=30` + (activeTag ? `&tag=${activeTag.id}` : '');
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      if (my !== searchSeq) return;
+      if (data.error) {
+        resultsDiv.innerHTML = `<div class="p-3 text-danger">${escHtml(data.error)}</div>`;
+        resultsDiv.style.display = 'block'; return;
+      }
+      renderResults(data);
+    })
+    .catch(e => console.error(e));
+}
+function renderResults(products) {
+  resultsDiv.innerHTML = activeTag
+    ? `<div class="px-2 py-1 text-muted" style="font-size:11px;background:#fafaf8">
+         <i class="bi bi-tag-fill"></i> ${products.length} item(s) tagged <strong>${escHtml(activeTag.name)}</strong></div>`
+    : '';
+  if (!products.length) {
+    resultsDiv.innerHTML += '<div class="p-3 text-muted">No products found.</div>';
+    resultsDiv.style.display = 'block';
+    return;
+  }
+  products.forEach(p => {
+    const noPrice = !(p.price > 0);
+    const div = document.createElement('div');
+    div.className = 'product-search-result' + (noPrice ? ' no-price' : '');
+    const tags = (p.tags || []).map(t =>
+      `<span class="badge tag-badge ms-1"><i class="bi bi-tag"></i> ${escHtml(t)}</span>`).join('');
+    div.innerHTML = `
+      <div class="d-flex justify-content-between">
+        <span class="fw-semibold">${escHtml(p.name)}</span>
+        ${noPrice ? '<span class="badge no-price-badge">No price</span>'
+                  : `<span class="price">₹${(+p.price).toFixed(2)}</span>`}
+      </div>
+      <div class="d-flex justify-content-between">
+        <span class="code">${escHtml(p.code || '-')} &nbsp;|&nbsp; ${escHtml(p.categ || '')}${tags}</span>
+        <span class="qty">Free: ${p.qty_available}</span>
+      </div>`;
+    div.addEventListener('click', () => {
+      addRow({code: p.code || '', name: p.name, qty: 1, unit_price: p.price, odoo_id: p.odoo_id});
+      resultsDiv.style.display = 'none';
+      searchInput.value = '';
+      refreshAuto();
+    });
+    resultsDiv.appendChild(div);
+  });
+  resultsDiv.style.display = 'block';
+}
+
+// ── Tag search box (right of the product search) ────────────────────────
+function fetchTags() {
+  fetch(`/api/product-tags?q=${encodeURIComponent(tagInput.value.trim())}`)
+    .then(r => r.json())
+    .then(tags => {
+      if (tags.error) {
+        tagDiv.innerHTML = `<div class="p-2 text-danger small">${escHtml(tags.error)}</div>`;
+        tagDiv.style.display = 'block'; return;
+      }
+      tagDiv.innerHTML = tags.length ? '' : '<div class="p-2 text-muted small">No tags found.</div>';
+      tags.forEach(t => {
+        const d = document.createElement('div');
+        d.className = 'tag-result d-flex justify-content-between';
+        d.innerHTML = `<span><i class="bi bi-tag me-1"></i>${escHtml(t.name)}</span>
+                       <span class="text-muted">${t.count} item(s)</span>`;
+        d.addEventListener('click', () => setTag(t));
+        tagDiv.appendChild(d);
+      });
+      tagDiv.style.display = 'block';
+    });
+}
+tagInput.addEventListener('input', () => { clearTimeout(tagTimer); tagTimer = setTimeout(fetchTags, 250); });
+tagInput.addEventListener('focus', fetchTags);
+function setTag(t) {
+  activeTag = t;
+  tagDiv.style.display = 'none';
+  tagInput.value = t.name;
+  document.getElementById('activeTagName').textContent = t.name;
+  document.getElementById('activeTag').classList.remove('d-none');
+  searchInput.placeholder = `Items tagged ${t.name} — type to narrow down…`;
+  searchInput.focus();   // focus handler opens the tagged items
+}
+document.getElementById('clearTag').addEventListener('click', () => {
+  activeTag = null;
+  tagInput.value = '';
+  document.getElementById('activeTag').classList.add('d-none');
+  searchInput.placeholder = 'Type product name or code (e.g. gear pump, solenoid valve)…';
+  resultsDiv.style.display = 'none';
+});
+
+// ── Rows ────────────────────────────────────────────────────────────────
+function rowHtml(it) {
+  const isAuto = !!it.auto_key;
+  const total = ((parseFloat(it.qty) || 0) * (parseFloat(it.unit_price) || 0)).toFixed(2);
+  const badge = !isAuto ? '' : (it.auto_locked
+      ? '<span class="badge text-bg-secondary key-badge">Auto · edited</span>'
+      : '<span class="badge badge-orange key-badge">Auto</span>');
+  const reason = isAuto
+      ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px">↳ ${escHtml(it.auto_rule_name || 'Rule')}${it.auto_trigger ? ' — for ' + escHtml(it.auto_trigger) : ''}</div>`
+      : '';
+  return `
+    <td class="text-center"><input type="checkbox" name="is_key[]" ${it.is_key ? 'checked' : ''} title="Key component (shown in offer)"></td>
+    <td class="text-center text-muted row-no"></td>
+    <td><input type="text" name="item_code[]" value="${escHtml(it.code)}" class="form-control form-control-sm edit-field"></td>
+    <td>
+      <div class="d-flex align-items-center gap-1">
+        <input type="text" name="item_name[]" value="${escHtml(it.name)}" class="form-control form-control-sm edit-field name-input" required>
+        ${badge}
+      </div>${reason}
+    </td>
+    <td><input type="number" name="item_qty[]" value="${it.qty}" min="0.01" step="0.01"
+         class="form-control form-control-sm qty-input edit-field" style="text-align:center"></td>
+    <td><input type="number" name="item_price[]" value="${it.unit_price ?? 0}" min="0" step="0.01"
+         class="form-control form-control-sm price-input edit-field" style="text-align:right"></td>
+    <td class="text-end fw-semibold row-total">₹${total}</td>
+    <td>
+      <input type="hidden" name="odoo_id[]" value="${it.odoo_id || ''}">
+      <input type="hidden" name="auto_rule[]" value="${it.auto_rule_id || ''}">
+      <input type="hidden" name="auto_note[]" value="${escHtml(it.auto_note || '')}">
+      <input type="hidden" name="auto_key[]" value="${escHtml(it.auto_key || '')}">
+      <input type="hidden" name="auto_locked[]" value="${it.auto_locked ? '1' : ''}">
+      <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="${isAuto ? 'Remove (stays removed for this project)' : 'Remove'}"><i class="bi bi-x"></i></button>
+    </td>`;
+}
+
+function addRow(it, before = null) {
+  const tr = document.createElement('tr');
+  tr.className = 'bom-row' + (it.auto_key ? ' auto-row' : '');
+  if (it.auto_key) {
+    tr.dataset.key = it.auto_key;
+    tr.dataset.ruleName = it.auto_rule_name || '';
+    tr.dataset.trigger = it.auto_trigger || '';
+    tr.style.background = it.auto_locked ? '#f6f6f4' : '#fffaf0';
+  }
+  tr.innerHTML = rowHtml(it);
+  before ? bomBody.insertBefore(tr, before) : bomBody.appendChild(tr);
+  wireRow(tr);
+  renumberRows(); recalcTotal();
+  return tr;
+}
+
+function wireRow(tr) {
+  const isAuto = () => tr.classList.contains('auto-row');
+  tr.querySelectorAll('.edit-field').forEach(inp => {
+    inp.addEventListener('input', () => {
+      recalcRow(tr);
+      if (isAuto() && inp.name !== 'item_code[]') lockRow(tr);
+    });
+    // main-item qty/name changes can change which accessories (and how many) are needed
+    inp.addEventListener('change', () => { if (!isAuto()) refreshAuto(); });
+  });
+  tr.querySelector('.remove-row').addEventListener('click', () => {
+    const key = isAuto() ? tr.dataset.key : null;
+    tr.remove(); renumberRows(); recalcTotal();
+    refreshAuto(key ? [key] : []);
+  });
+}
+
+function lockRow(tr) {
+  const f = tr.querySelector('input[name="auto_locked[]"]');
+  if (f.value === '1') return;
+  f.value = '1';
+  tr.style.background = '#f6f6f4';
+  const b = tr.querySelector('.badge');
+  if (b) { b.className = 'badge text-bg-secondary key-badge'; b.textContent = 'Auto · edited'; }
+}
+
+function recalcRow(tr) {
+  const qty = parseFloat(tr.querySelector('.qty-input').value) || 0;
+  const price = parseFloat(tr.querySelector('.price-input').value) || 0;
+  tr.querySelector('.row-total').textContent = '₹' + (qty * price).toFixed(2);
+  recalcTotal();
+}
+function markNoPrice(tr) {
+  const name = tr.querySelector('.name-input').value.trim();
+  const noPrice = !!name && !(parseFloat(tr.querySelector('.price-input').value) > 0);
+  tr.classList.toggle('no-price', noPrice);
+  let b = tr.querySelector('.no-price-badge');
+  if (noPrice && !b) {
+    b = document.createElement('span');
+    b.className = 'badge no-price-badge key-badge';
+    b.textContent = 'No price';
+    tr.querySelector('.name-input').after(b);
+  } else if (!noPrice && b) b.remove();
+}
+function recalcTotal() {
+  bomBody.querySelectorAll('tr').forEach(markNoPrice);
+  const n = bomBody.querySelectorAll('tr.no-price').length;
+  document.getElementById('noPriceWarn').style.display = n ? '' : 'none';
+  document.getElementById('noPriceCount').textContent = n + (n === 1 ? ' item' : ' items');
+  let total = 0;
+  document.querySelectorAll('.row-total').forEach(el => { total += parseFloat(el.textContent.replace('₹', '')) || 0; });
+  document.getElementById('bomTotal').textContent = '₹' + total.toFixed(2);
+  renderCombined();
+}
+function renumberRows() {
+  bomBody.querySelectorAll('tr').forEach((tr, i) => { tr.querySelector('.row-no').textContent = i + 1; });
+}
+
+function rowData(tr) {
+  const v = n => tr.querySelector(`input[name="${n}"]`).value;
+  return {
+    code: v('item_code[]'), name: v('item_name[]'),
+    qty: parseFloat(v('item_qty[]')) || 0, unit_price: parseFloat(v('item_price[]')) || 0,
+    odoo_id: v('odoo_id[]') ? parseInt(v('odoo_id[]')) : null,
+    is_key: tr.querySelector('input[name="is_key[]"]').checked,
+    auto_key: v('auto_key[]') || null, auto_locked: v('auto_locked[]') === '1',
+    auto_rule_id: v('auto_rule[]') ? parseInt(v('auto_rule[]')) : null, auto_note: v('auto_note[]'),
+    auto_rule_name: tr.dataset.ruleName || '', auto_trigger: tr.dataset.trigger || '',
+  };
+}
+
+// ── Automatic accessories ───────────────────────────────────────────────
+let autoSeq = 0;
+function refreshAuto(excludedAdd = [], restore = false) {
+  if (!AUTO_BOM) return;
+  const items = [...bomBody.querySelectorAll('tr')].map(rowData).filter(r => r.name);
+  const my = ++autoSeq;
+  fetch('{{ url_for("api_auto_bom", pid=project.id) }}', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({items, excluded_add: excludedAdd, restore})
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (my !== autoSeq || data.error) { if (data.error) console.error(data.error); return; }
+    bomBody.querySelectorAll('tr.auto-row').forEach(tr => tr.remove());
+    data.auto_lines.forEach(l => addRow(l));
+    document.getElementById('exclCount').textContent = data.excluded_count;
+    document.getElementById('restoreAuto').style.display = data.excluded_count ? '' : 'none';
+    const nb = document.getElementById('autoNotices');
+    const notes = data.notices || [];
+    nb.innerHTML = notes.map(n => `<div><i class="bi bi-hand-index me-1"></i>${escHtml(n)}</div>`).join('');
+    nb.style.display = notes.length ? '' : 'none';
+    renumberRows(); recalcTotal();
+  })
+  .catch(e => console.error(e));
+}
+
+document.getElementById('packTypeSel').addEventListener('change', e => {
+  fetch('{{ url_for("set_pack_type", pid=project.id) }}', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({pack_type: e.target.value})
+  }).then(() => {
+    const hint = document.getElementById('packTypeHint');
+    if (hint) hint.innerHTML = e.target.value
+      ? 'Accessories for this type are added to the BOM automatically.'
+      : '<span class="text-danger fw-semibold">Select Compact or Standard to auto-add accessories.</span>';
+    refreshAuto();
+  });
+});
+
+const restoreLink = document.getElementById('restoreAuto');
+if (restoreLink) restoreLink.addEventListener('click', e => { e.preventDefault(); refreshAuto([], true); });
+
+// ── Combined view (read-only) ───────────────────────────────────────────
+const combinedCard = document.getElementById('combinedCard');
+document.getElementById('toggleCombined').addEventListener('click', () => {
+  combinedCard.style.display = combinedCard.style.display === 'none' ? '' : 'none';
+  renderCombined();
+  if (combinedCard.style.display === '') combinedCard.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+});
+function renderCombined() {
+  if (combinedCard.style.display === 'none') return;
+  const groups = new Map();
+  bomBody.querySelectorAll('tr').forEach(tr => {
+    const r = rowData(tr);
+    if (!r.name) return;
+    const k = r.odoo_id ? 'id' + r.odoo_id : 'n' + r.name.trim().toLowerCase();
+    const g = groups.get(k) || {name: r.name, qty: 0, total: 0, reasons: []};
+    g.qty += r.qty; g.total += r.qty * r.unit_price;
+    g.reasons.push(`${r.qty} × ` + (r.auto_key
+      ? `${r.auto_rule_name}${r.auto_trigger ? ' (for ' + r.auto_trigger + ')' : ''}`
+      : 'selected manually'));
+    groups.set(k, g);
+  });
+  document.getElementById('combinedBody').innerHTML = [...groups.values()].map(g => `
+    <tr${g.reasons.length > 1 ? ' style="background:#fff8e1"' : ''}>
+      <td class="fw-semibold">${escHtml(g.name)}</td>
+      <td class="text-end">${+g.qty.toFixed(3)}</td>
+      <td class="text-end">₹${(g.qty ? g.total / g.qty : 0).toFixed(2)}</td>
+      <td class="text-end fw-semibold">₹${g.total.toFixed(2)}</td>
+      <td style="font-size:11px">${g.reasons.map(escHtml).join('<br>')}</td>
+    </tr>`).join('');
+}
+
+// ── Submit: checkbox values must match row positions ────────────────────
+function syncKeyValues() {
+  bomBody.querySelectorAll('tr').forEach((tr, i) => { tr.querySelector('input[name="is_key[]"]').value = i; });
+}
+document.getElementById('bomForm').addEventListener('submit', syncKeyValues);
+document.getElementById('bomForm').addEventListener('autosave:before', syncKeyValues);
+
+document.getElementById('addBlankRow').addEventListener('click', () => {
+  addRow({code: '', name: '', qty: 1, unit_price: 0});
+});
+
+INITIAL.forEach(it => addRow(it));
+</script>
+{% endblock %}

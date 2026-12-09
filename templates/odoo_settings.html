@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Odoo Settings{% endblock %}
+{% block page_title %}Odoo Connection Settings{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header-green"><i class="bi bi-cloud-arrow-up me-2"></i>Odoo Connection</div>
+      <div class="card-body">
+        {% if error %}
+          <div class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</div>
+        {% endif %}
+        {% if success %}
+          <div class="alert alert-success py-2"><i class="bi bi-check-circle me-1"></i>{{ success }}</div>
+        {% endif %}
+
+        <form method="post">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Odoo URL</label>
+            <input type="url" name="url" class="form-control"
+                   value="{{ cfg.url if cfg else '' }}"
+                   placeholder="https://yourcompany.odoo.com" required>
+            <small class="text-muted">Include https:// and no trailing slash</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Database Name</label>
+            <input type="text" name="database" class="form-control"
+                   value="{{ cfg.database if cfg else '' }}"
+                   placeholder="your-odoo-db" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Username (Email)</label>
+            <input type="email" name="username" class="form-control"
+                   value="{{ cfg.username if cfg else '' }}"
+                   placeholder="admin@yourcompany.com" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Password / API Key</label>
+            <input type="password" name="password" class="form-control"
+                   value="" {% if not cfg %}required{% endif %}
+                   placeholder="{{ 'Saved — leave blank to keep' if cfg else '' }}" autocomplete="new-password">
+            <small class="text-muted">Use Settings → Technical → API Keys in Odoo for better security</small>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" name="action" value="save" class="btn btn-green">
+              <i class="bi bi-check me-1"></i>Test &amp; Save
+            </button>
+            <button type="submit" name="action" value="sync" class="btn btn-orange">
+              <i class="bi bi-arrow-repeat me-1"></i>Test, Save &amp; Sync Products
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header-orange"><i class="bi bi-database me-2"></i>Product Cache Status</div>
+      <div class="card-body">
+        <div class="summary-box mb-3">
+          <div class="summary-stat">{{ cache_count }}</div>
+          <div class="summary-label">Products in local cache</div>
+          {% if last_sync %}
+          <small class="text-muted">Last sync: {{ last_sync.strftime('%d-%b-%Y %H:%M') }}</small>
+          {% else %}
+          <small class="text-muted">Not yet synced</small>
+          {% endif %}
+        </div>
+
+        <div class="alert alert-info py-2">
+          <strong>Sync filter applied:</strong>
+          <ul class="mb-2 ps-3" style="font-size:12px">
+            <li>Product Type = <b>Goods</b></li>
+            <li>Purchase = <b>Yes</b></li>
+            <li>Category <b>not</b> in: B5-Raw_Materials, Company Assets</li>
+          </ul>
+          <strong>How it works:</strong><br>
+          <ul class="mb-0 ps-3" style="font-size:12px">
+            <li>Click <b>Test, Save &amp; Sync Products</b> to download filtered products into local cache.</li>
+            <li>Once cached, product search works offline without hitting Odoo.</li>
+            <li>Re-sync anytime to get latest prices and stock from Odoo.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

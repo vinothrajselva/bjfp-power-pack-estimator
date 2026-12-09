@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+/instance/
+*.db
+/output/
+resp.html
+.env
+.git/
+Dockerfile
+DEPLOY.md
+migrate_to_postgres.py
+ecosystem.config.js

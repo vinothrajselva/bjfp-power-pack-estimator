@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}Costing{% endblock %}
+{% block page_title %}Costing &amp; Margin{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('costing', project.order_type) }}
+
+<form method="post" id="costForm" data-autosave>
+<div class="row g-3">
+  <!-- BOM Summary -->
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header-green"><i class="bi bi-receipt me-2"></i>BOM Summary</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>#</th><th>Item</th><th class="text-end">Total (₹)</th></tr>
+          </thead>
+          <tbody>
+            {% for item in bom_items %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>{{ item.name }}{% if item.is_key %} <span class="badge badge-orange key-badge ms-1">Key</span>{% endif %}</td>
+              <td class="text-end">{{ '%.2f'|format(item.total) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="table-warning"><td colspan="2" class="fw-bold">BOM Total</td>
+              <td class="text-end fw-bold">₹{{ '%.2f'|format(bom_total) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cost Breakdown -->
+  <div class="col-md-7">
+    <div class="card">
+      <div class="card-header-orange"><i class="bi bi-percent me-2"></i>Cost Breakdown &amp; Margin</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Design Cost %</label>
+            <div class="input-group">
+              <input type="number" name="design_pct" id="designPct" class="form-control"
+                     value="{{ cost_data.design_pct|default(5) }}" min="0" step="any">
+              <span class="input-group-text">%</span>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Assembly Cost %</label>
+            <div class="input-group">
+              <input type="number" name="assembly_pct" id="assemblyPct" class="form-control"
+                     value="{{ cost_data.assembly_pct|default(10) }}" min="0" step="any">
+              <span class="input-group-text">%</span>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Testing Cost %</label>
+            <div class="input-group">
+              <input type="number" name="testing_pct" id="testingPct" class="form-control"
+                     value="{{ cost_data.testing_pct|default(3) }}" min="0" step="any">
+              <span class="input-group-text">%</span>
+            </div>
+          </div>
+        </div>
+        <div class="row g-3 mt-0">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Margin Factor</label>
+            <div class="input-group">
+              <span class="input-group-text">÷</span>
+              <input type="number" name="margin_factor" id="marginFactor" class="form-control"
+                     value="{{ margin_factor }}" min="0.1" max="1" step="any">
+            </div>
+            <small class="text-muted">Sale Price = Sub Total ÷ factor (0.8, 0.7 …)</small>
+          </div>
+        </div>
+
+        <hr>
+
+        <!-- Live Cost Summary -->
+        <table class="table table-sm mb-0">
+          <tbody id="costBreakdown">
+            <tr><td>BOM Total</td><td class="text-end fw-semibold">₹<span id="s_bom">{{ '%.2f'|format(bom_total) }}</span></td></tr>
+            <tr><td>Design Cost (<span id="l_design">{{ cost_data.design_pct|default(5) }}</span>%)</td>
+              <td class="text-end">₹<span id="s_design">{{ '%.2f'|format(cost_data.design_cost|default(0)) }}</span></td></tr>
+            <tr><td>Assembly Cost (<span id="l_assembly">{{ cost_data.assembly_pct|default(10) }}</span>%)</td>
+              <td class="text-end">₹<span id="s_assembly">{{ '%.2f'|format(cost_data.assembly_cost|default(0)) }}</span></td></tr>
+            <tr><td>Testing Cost (<span id="l_testing">{{ cost_data.testing_pct|default(3) }}</span>%)</td>
+              <td class="text-end">₹<span id="s_testing">{{ '%.2f'|format(cost_data.testing_cost|default(0)) }}</span></td></tr>
+            <tr class="table-warning"><td class="fw-bold">Sub Total</td>
+              <td class="text-end fw-bold">₹<span id="s_sub">{{ '%.2f'|format(cost_data.subtotal|default(0)) }}</span></td></tr>
+            <tr class="table-success"><td class="fw-bold">Sale Price (÷ <span id="l_margin"></span>)</td>
+              <td class="text-end fw-bold" style="font-size:16px">₹<span id="s_sale">{{ '%.2f'|format(cost_data.sale_price|default(0)) }}</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header-green"><i class="bi bi-tag me-2"></i>Finished Product Name</div>
+      <div class="card-body">
+        {% macro sugg(part) %}{% if pn_suggested[part] and pn_values[part] != pn_suggested[part] %}<small class="text-warning-emphasis">From BOM: {{ pn_suggested[part] }}</small>{% elif pn_suggested[part] %}<small class="text-success">From BOM</small>{% else %}<small class="text-danger">Pick one</small>{% endif %}{% endmacro %}
+        <div class="row g-2">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold small mb-1">Name</label>
+            <select name="pn_name" class="form-select form-select-sm pn-part">
+              <option value="">—</option>
+              {% for n in pn.NAMES %}<option {% if pn_values.name == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+            </select>{{ sugg('name') }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small mb-1">Type</label>
+            <select name="pn_type" class="form-select form-select-sm pn-part">
+              <option value="">—</option>
+              {% for c, l in pn.TYPES %}<option value="{{ c }}" {% if pn_values.type == c %}selected{% endif %}>{{ c }} — {{ l }}</option>{% endfor %}
+            </select>{{ sugg('type') }}
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold small mb-1">Phase / Volt</label>
+            <input name="pn_phase" class="form-control form-control-sm pn-part" list="pnPhases" value="{{ pn_values.phase }}">
+            <datalist id="pnPhases">{% for v in pn.PHASES %}<option value="{{ v }}">{% endfor %}</datalist>
+            {{ sugg('phase') }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small mb-1">HP / kW</label>
+            <input name="pn_power" class="form-control form-control-sm pn-part" list="pnPowers" value="{{ pn_values.power }}">
+            <datalist id="pnPowers">{% for v in pn.POWERS %}<option value="{{ v }}">{% endfor %}</datalist>
+            {{ sugg('power') }}
+          </div>
+          <div class="col-md-5">
+            <label class="form-label fw-semibold small mb-1">Special Code</label>
+            <select name="pn_special" class="form-select form-select-sm pn-part">
+              {% for c, l in pn.SPECIALS %}<option value="{{ c }}" {% if pn_values.special == c %}selected{% endif %}>{{ c }}{% if c != '-' %} — {{ l }}{% else %} (none){% endif %}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label fw-semibold small mb-1">Project No</label>
+            <input class="form-control form-control-sm" value="{{ project.project_no or '' }}" disabled>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 mt-3 p-2 rounded" style="background:#E8F5E9">
+          <strong id="pnResult" style="font-size:15px;word-break:break-all"></strong>
+          <button type="button" class="btn btn-sm btn-outline-success ms-auto" id="pnCopy" title="Copy">
+            <i class="bi bi-clipboard"></i></button>
+        </div>
+        <small class="text-muted">HSN Code: {{ pn.HSN_CODE }}</small>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header-green"><i class="bi bi-chat-text me-2"></i>Offer Notes (optional)</div>
+      <div class="card-body">
+        <textarea name="offer_notes" class="form-control" rows="3"
+                  placeholder="Any additional notes or scope clarifications for this offer…">{{ project.offer_notes or '' }}</textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between mt-3">
+  <a href="{{ url_for('components', pid=project.id) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back
+  </a>
+  <button type="submit" class="btn btn-orange">
+    <i class="bi bi-file-earmark-text me-1"></i> Generate Offer
+  </button>
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const bomTotal = {{ bom_total }};
+
+function recalc() {
+  const dp = parseFloat(document.getElementById('designPct').value) || 0;
+  const ap = parseFloat(document.getElementById('assemblyPct').value) || 0;
+  const tp = parseFloat(document.getElementById('testingPct').value) || 0;
+
+  const dc = bomTotal * dp / 100;
+  const ac = bomTotal * ap / 100;
+  const tc = bomTotal * tp / 100;
+  const sub = bomTotal + dc + ac + tc;
+  let mf = parseFloat(document.getElementById('marginFactor').value);
+  if (isNaN(mf) || mf <= 0) mf = {{ default_margin }};
+  mf = Math.min(Math.max(mf, 0.1), 1);
+  const sale = sub / mf;
+  document.getElementById('l_margin').textContent = mf;
+
+  document.getElementById('l_design').textContent = dp;
+  document.getElementById('l_assembly').textContent = ap;
+  document.getElementById('l_testing').textContent = tp;
+  document.getElementById('s_design').textContent = dc.toFixed(2);
+  document.getElementById('s_assembly').textContent = ac.toFixed(2);
+  document.getElementById('s_testing').textContent = tc.toFixed(2);
+  document.getElementById('s_sub').textContent = sub.toFixed(2);
+  document.getElementById('s_sale').textContent = sale.toFixed(2);
+}
+
+['designPct','assemblyPct','testingPct','marginFactor'].forEach(id => {
+  document.getElementById(id).addEventListener('input', recalc);
+});
+recalc();
+
+// Finished product name: Name-Type-Phase-HP[-Special]-ProjectNo
+const PN_PROJECT = {{ (project.project_no or '')|tojson }};
+function pnCompose() {
+  const v = n => (document.querySelector(`[name="pn_${n}"]`).value || '').trim();
+  const parts = [v('name'), v('type'), v('phase'), v('power')];
+  if (v('special') && v('special') !== '-') parts.push(v('special'));
+  parts.push(PN_PROJECT);
+  document.getElementById('pnResult').textContent = parts.filter(Boolean).join('-');
+}
+document.querySelectorAll('.pn-part').forEach(el => {
+  el.addEventListener('input', pnCompose); el.addEventListener('change', pnCompose);
+});
+document.getElementById('pnCopy').addEventListener('click', () => {
+  navigator.clipboard.writeText(document.getElementById('pnResult').textContent);
+});
+pnCompose();
+</script>
+{% endblock %}

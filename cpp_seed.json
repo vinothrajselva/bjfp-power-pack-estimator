@@ -1,0 +1,1494 @@
+[
+ {
+  "name": "Series",
+  "is_dp": true,
+  "options": [
+   {
+    "model_code": "BJCDPP",
+    "description": "Compact DC Power Pack",
+    "components": []
+   },
+   {
+    "model_code": "BJCAPP",
+    "description": "Compact AC Power Pack",
+    "components": []
+   },
+   {
+    "model_code": "BJNA",
+    "description": "Without Power Pack",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Type",
+  "is_dp": true,
+  "options": [
+   {
+    "model_code": "SA",
+    "description": "Single Acting, with Check & Relief",
+    "components": [
+     {
+      "name": "Center Manifold-500050-2",
+      "qty": 1.0
+     },
+     {
+      "name": "Check Valve-CV-08-B-N-0.7",
+      "qty": 1.0
+     },
+     {
+      "name": "Relief Valve-RV-08-20-N-23",
+      "qty": 1.0
+     },
+     {
+      "name": "Cavity Plug-Gauge-CP-08-2G_[911]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "DA",
+    "description": "Double Acting with Check & Relief",
+    "components": [
+     {
+      "name": "Center Manifold-500050-2",
+      "qty": 1.0
+     },
+     {
+      "name": "Check Valve-CV-08-B-N-0.7",
+      "qty": 1.0
+     },
+     {
+      "name": "Relief Valve-RV-08-20-N-23",
+      "qty": 1.0
+     },
+     {
+      "name": "Cavity Plug-Gauge-CP-08-2G_[911]",
+      "qty": 1.0
+     },
+     {
+      "name": "Cavity Plug-Open-CP-08-2O_[912]",
+      "qty": 1.0
+     },
+     {
+      "name": "Cavity Plug-Closed-CP-08-2C_[910]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "ACX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Electric Motor",
+  "is_dp": true,
+  "options": [
+   {
+    "model_code": "A3B14S14PRM/0.12",
+    "description": "3 Phase, 415V, 0.09kW (0.12HP), 50Hz, 1400 RPM, B14+FLG-56A-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-0.12HP-3000rpm-B14-415V-50Hz-56-S1-IE2 (RM)",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/0.18",
+    "description": "3 Phase, 415V, 0.12kW (0.18HP), 50Hz, 1400 RPM, B14+FLG-56B-4-S1 - Rotomotive make",
+    "components": []
+   },
+   {
+    "model_code": "A3B14S14PRM/0.25",
+    "description": "3 Phase, 415V, 0.18kW (0.25HP), 50Hz, 1400 RPM, B14+FLG-63A-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-0.25HP-1500rpm-B14-415V-50Hz-63-S1-IE2 (RM)",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/0.35",
+    "description": "3 Phase, 415V, 0.25kW (0.35HP), 50Hz, 1400 RPM, B14+FLG-63B-4-S1 - Rotomotive make",
+    "components": []
+   },
+   {
+    "model_code": "A3B14S14PRM/0.5",
+    "description": "3 Phase, 415V, 0.37kW (0.5HP), 50Hz, 1400 RPM, B14+FLG-71B-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-0.5HP-1500rpm-B14-415V-50Hz-71-S1-IE2 (RM)",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0014",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0013",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M6x15",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/0.75",
+    "description": "3 Phase, 415V, 0.55kW (0.75HP), 50Hz, 1400 RPM, B14+FLG-80A-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "Adaptor-BJ-ADP-0014",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0013",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M6x15",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/1",
+    "description": "3 Phase, 415V, 0.75kW (1HP), 50Hz, 1400 RPM, B14+FLG-80B-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-1HP-1500rpm-B14-415V-50Hz-80-S1-IE2 (RM)",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0014",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0013",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M6x15",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/1.5",
+    "description": "3 Phase, 415V, 1.1kW (1.5HP), 50Hz, 1400 RPM, B14+FLG-90S-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-1.5HP-1500rpm-B14-415V-50Hz-90S-S1-IE2 (RM)",
+      "qty": 1.0
+     },
+     {
+      "name": "Front Adaptor-BJ-ADP-0015",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0013",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/2",
+    "description": "3 Phase, 415V, 1.5kW (2HP), 50Hz, 1400 RPM, B14+FLG-90L-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-2HP-1500rpm-B14-415V-50Hz-90L-S1-IE2 (RM)",
+      "qty": 1.0
+     },
+     {
+      "name": "Front Adaptor-BJ-ADP-0015",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0013",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/3",
+    "description": "3 Phase, 415V, 2.2kW (3HP), 50Hz, 1400 RPM, B14+FLG-100L-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-3HP-1500rpm-B14-415V-50Hz-100L-S1-IE2 (RM)",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0016",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0013",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRM/5",
+    "description": "3 Phase, 415V, 3.7kW (5HP), 50Hz, 1400 RPM, B14+FLG-112M-4-S1 - Rotomotive make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-5HP-1500rpm-B14-415V-50Hz-112M-S1-IE2 (RM)",
+      "qty": 1.0
+     },
+     {
+      "name": "Coupling-BJ-CPG-0017_[360004][Ø28 mm]",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0013",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRMFLP/1",
+    "description": "3 Phase, 415V, 0.75kW (1HP), 50Hz, 1400 RPM, B14+FLG-80B-4-S1-Flame Proof-CGL make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-1HP-1500rpm-B5-415V-50Hz-80-S1-IE2-FLP",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A3B14S14PRMFLP/2",
+    "description": "3 Phase, 415V, 1.5kW (2HP), 50Hz, 1400 RPM, B14+FLG-80B-4-S1-Flame Proof-CGL make",
+    "components": [
+     {
+      "name": "AC Motor-3Ph-2HP-1500rpm-B5-415V-50Hz-90L-S1-IE2-FLP",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A1RFS1GL/0.25",
+    "description": "Single Phase, 230V, 0.18kW (0.25HP), 50Hz, 1400 RPM,RF+FLG-LK3195 - Godrej Make",
+    "components": [
+     {
+      "name": "AC Motor-1Ph-0.25HP-1500rpm-Flange-230V-50Hz-LK3195",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0009",
+      "qty": 1.0
+     },
+     {
+      "name": "Flange-BJ-FLG-IHD-001-1",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A1RFS1GL/0.5",
+    "description": "Single Phase, 230V, 0.37kW (0.5HP), 50Hz, 1400 RPM,RF+FLG-LK3175 - Godrej Make",
+    "components": [
+     {
+      "name": "AC Motor-1Ph-0.5HP-1500rpm-Flange-230V-50Hz-LK3175",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0008",
+      "qty": 1.0
+     },
+     {
+      "name": "Flange-BJ-FLG-IHD-001-1",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 2.0
+     }
+    ]
+   },
+   {
+    "model_code": "A1RFS1GL/1",
+    "description": "Single Phase, 230V, 0.75kW (1HP), 50Hz, 1400 RPM,RF+FLG-LK3015 - Godrej Make",
+    "components": [
+     {
+      "name": "AC Motor-1Ph-1HP-1500rpm-Flange-230V-50Hz-LK3015",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0004 (MF 3/8\" BSP)",
+      "qty": 1.0
+     },
+     {
+      "name": "Flange-BJ-FLG-IHD-001-2",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M10x25",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A1RFS1GL/1.5",
+    "description": "Single Phase, 230V, 1.1kW (1.5HP), 50Hz, 1400 RPM,RF+FLG-LK3023 - Godrej Make",
+    "components": [
+     {
+      "name": "AC Motor-1Ph-1.5HP-1500rpm-Flange-230V-50Hz-LK3023",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0005 (Bulk Head 1\"BSP)",
+      "qty": 1.0
+     },
+     {
+      "name": "Flange-BJ-FLG-IHD-001-3",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M10x25",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A1RFS1GL/2",
+    "description": "Single Phase, 230V, 1.5kW (2HP), 50Hz, 1400 RPM,RF+FLG-LK3024 - Godrej Make",
+    "components": [
+     {
+      "name": "Adaptor-BJ-ADP-0005 (Bulk Head 1\"BSP)",
+      "qty": 1.0
+     },
+     {
+      "name": "Flange-BJ-FLG-IHD-001-3",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M10x25",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A1RFS1GL/3",
+    "description": "Single Phase, 230V, 2.2kW (3HP), 50Hz, 1400 RPM,RF+FLG-LK3298 - Godrej Make",
+    "components": [
+     {
+      "name": "AC Motor-1Ph-3HP-1500rpm-Flange-230V-50Hz-GF6942",
+      "qty": 1.0
+     },
+     {
+      "name": "Adaptor-BJ-ADP-0005 (Bulk Head 1\"BSP)",
+      "qty": 1.0
+     },
+     {
+      "name": "Flange-BJ-FLG-IHD-001-3",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M10x25",
+      "qty": 1.0
+     },
+     {
+      "name": "Allen Bolt-M8x25",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "D12/0.15/1600",
+    "description": "0.15KW, 12V, 1600RPM, Bi-Di, 000G.02012160LU",
+    "components": [
+     {
+      "name": "DC Motor-150W-12V-1600RPM-S2-5min-Flange Mounting",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "D12/0.5/2500",
+    "description": "0.5KW, 12V, 2500RPM, Bi-Di, 00G.67012250LU",
+    "components": []
+   },
+   {
+    "model_code": "D12/0.8/2600",
+    "description": "0.8KW, 12V, 2600RPM, Bi-Di, 00G1.012400LU",
+    "components": []
+   },
+   {
+    "model_code": "D12/1.6/2600",
+    "description": "1.6kW CWM, 12V DC, 2600rpm, CCW",
+    "components": [
+     {
+      "name": "DC Motor-1.6kw-12V-2600RPM-Opencase-S2-3mins-WSS",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "D12/2.2/2600",
+    "description": "2.2kW CWM, 12V DC, 2600rpm, CCW",
+    "components": []
+   },
+   {
+    "model_code": "D24/0.5/2800",
+    "description": "0.5KW, 24V, 2800RPM, Bi-Di, 00G.67024280LU",
+    "components": []
+   },
+   {
+    "model_code": "D24/0.8/2600",
+    "description": "0.8KW, 24V, 2600RPM, Bi-Di, 00G1.024400LU",
+    "components": []
+   },
+   {
+    "model_code": "D24/2.2/2600",
+    "description": "2.2kW CWM, 24V DC, 2600rpm, CCW",
+    "components": [
+     {
+      "name": "DC Motor-2.2kW-24V-2600RPM-Open Case-OL-718-25.3",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "D24/2.2/2600/10M",
+    "description": "2.2kW CWM, 24V DC, 2600rpm, CCW, 10 Mins Duty Cycle",
+    "components": [
+     {
+      "name": "DC Motor-2.2kW-24VDC-S2-10min-Flange-Sol.Switch",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "D24/3.0/3000",
+    "description": "3kW CWM, 24V DC, 3000rpm, CCW",
+    "components": []
+   },
+   {
+    "model_code": "D24/3.0/3000/15M",
+    "description": "3kW CWM, 24V DC, 3000rpm, CCW, 15Mins Duty Cycle",
+    "components": []
+   },
+   {
+    "model_code": "D48/2.2/2600/1.2M",
+    "description": "2.2kW CWM, 48V DC, 2600rpm, CCW, 1.2Mins Duty Cycle",
+    "components": [
+     {
+      "name": "DC Motor-2.2kW-48V-2600RPM-S2-3min",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "MX",
+    "description": "without Motor",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Pump Size cc/rev",
+  "is_dp": true,
+  "options": [
+   {
+    "model_code": "GP0.19",
+    "description": "Gear Pump-0.19 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-0.19CC/Rev-GP-F-100.19",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "GP0.26",
+    "description": "Gear Pump-0.26 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-0.26CC/Rev-GP-F100.26",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "GP0.38",
+    "description": "Gear Pump-0.38 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-0.38CC/Rev-GP-F100.38",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "GP0.5",
+    "description": "Gear Pump-0.5 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-0.50CC/Rev-GP-F100.50",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "GP0.65",
+    "description": "Gear Pump-0.65 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-0.65CC/Rev-GP-F100.65",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V0.75",
+    "description": "Gear Pump-0.75 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-0.75CC/Rev-GP-F200.75",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V1.1",
+    "description": "Gear Pump-1.1 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-1.1CC/Rev-GP-F201.1",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V1.6",
+    "description": "Gear Pump-1.6 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-1.6CC/Rev-GP-F201.6",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V2.1",
+    "description": "Gear Pump-2.1 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-2.1CC/Rev-GP-F202.1",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V2.6",
+    "description": "Gear Pump-2.6 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-2.6CC/Rev-GP-F202.6",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V3.2",
+    "description": "Gear Pump-3.2 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-CBK-133-3.3CC/Rev",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V4.2",
+    "description": "Gear Pump-4.2 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-4.2CC/Rev-GP-F204.2",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V4.8",
+    "description": "Gear Pump-4.8 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-4.8CC/Rev-BKP1Q0D 4.8 GO-L1-B",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V5.8",
+    "description": "Gear Pump-5.8 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-5.8CC/Rev-GP-F205.8",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V7.0",
+    "description": "Gear Pump-7.0 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-7CC/Rev-GP-F207.0",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V8.0",
+    "description": "Gear Pump-8.0 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-8CC/Rev-GP-F208.0",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "V9.0",
+    "description": "Gear Pump-9.0 cc/rev",
+    "components": [
+     {
+      "name": "Gear Pump-CBK-190-9CC/Rev",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "PUX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Tank Material & Size",
+  "is_dp": true,
+  "options": [
+   {
+    "model_code": "SC8H",
+    "description": "Tank-Steel Cylindrical 8 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Round-H-8L",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SC10H",
+    "description": "Tank-Steel Cylindrical 10 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Round-H-10L-STD",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SC8V",
+    "description": "Tank-Steel Cylindrical 8 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Round-V-8L",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SC10V",
+    "description": "Tank-Steel Cylindrical 10 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Round-V-10L-STD",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SS5HV",
+    "description": "Tank-Steel Rectangular 5 Ltrs",
+    "components": [
+     {
+      "name": "Tank-SQ-5L-H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SS8HV",
+    "description": "Tank-Steel Rectangular 8 Ltrs",
+    "components": [
+     {
+      "name": "Tank-SQ-8L",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR15H",
+    "description": "Tank-Steel Rectangular 15 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-15L-H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR20H",
+    "description": "Tank-Steel Rectangular 20 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-20L-H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR25H",
+    "description": "Tank-Steel Rectangular 25 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-20L-H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR30H",
+    "description": "Tank-Steel Rectangular 30 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-30L-H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR10V",
+    "description": "Tank-Steel Rectangular 10 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-10L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR15V",
+    "description": "Tank-Steel Rectangular 15 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-15L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR20V",
+    "description": "Tank-Steel Rectangular 20 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-20L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR25V",
+    "description": "Tank-Steel Rectangular 25 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-20L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR30V",
+    "description": "Tank-Steel Rectangular 30 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-30L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR40",
+    "description": "Tank-Steel Rectangular 40 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-40L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR50",
+    "description": "Tank-Steel Rectangular 50 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-50L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SR60",
+    "description": "Tank-Steel Rectangular 60 Ltrs",
+    "components": [
+     {
+      "name": "Tank-Rec-60L-V",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "TX",
+    "description": "Without Tank",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Mounting",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "H",
+    "description": "Horizontally Mounted Tank",
+    "components": []
+   },
+   {
+    "model_code": "V",
+    "description": "Vertically Mounted Tank",
+    "components": []
+   },
+   {
+    "model_code": "MOX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Lowering Valve Type",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "SNCM",
+    "description": "Solenoid valve Normally Closed with MOR-Std",
+    "components": [
+     {
+      "name": "Solenoid Valve-TSV2-08-2NCP-M",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SNC",
+    "description": "Solenoid valve Normally Closed",
+    "components": [
+     {
+      "name": "Solenoid Valve-TSV2-08-2NCP",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "SNOM",
+    "description": "Solenoid valve Normally Open with Manual Over Ride.",
+    "components": [
+     {
+      "name": "Solenoid Valve-TSV2-08-2NOP-M",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "MNC",
+    "description": "Manual valve Normally Closed - (Pendent to be used for Motor Start)",
+    "components": [
+     {
+      "name": "Manual Unloading Valve-TMRV-08",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "MNCM1",
+    "description": "Manual valve Normally Closed with Microswitch-Type-1 (TMRV2-08)",
+    "components": [
+     {
+      "name": "Manual Unloading Valve-TMRV2-08",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "MNCM2",
+    "description": "Manual valve Normally Closed with Microswitch-Type-2 (TMRV3-08)",
+    "components": [
+     {
+      "name": "Manual Unloading Valve-TMRV3-08",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "NX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Solenoid Voltage",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "D12",
+    "description": "12V DC Coil",
+    "components": [
+     {
+      "name": "Solenoid Coil-12VDC-LC2-08-C-1H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "D24",
+    "description": "24V DC Coil",
+    "components": [
+     {
+      "name": "Solenoid Coil-24VDC-LC2-08-C-2H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "D48",
+    "description": "48V DC Coil",
+    "components": [
+     {
+      "name": "Solenoid Coil-48V DC-LC2-08-C-7H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A110",
+    "description": "110V AC Coil",
+    "components": [
+     {
+      "name": "Solenoid Coil-110VAC-LC2-08-C-3H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "A220",
+    "description": "220V AC Coil",
+    "components": [
+     {
+      "name": "Solenoid Coil-220VAC-LC2-08-C-4H",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "XX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Flow Control",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "FL1",
+    "description": "With Flow Control valve",
+    "components": [
+     {
+      "name": "Needle Valve-NV-08-20-N_[300]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "FL2",
+    "description": "With Pr. Comp. Flow control valve",
+    "components": [
+     {
+      "name": "Flow Control Valve-LFRA-08",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "FX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Cetop-03 Manifold",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "31",
+    "description": "Cetop-03, Single Station",
+    "components": [
+     {
+      "name": "Manifold Block-BJ-MBS-0028_[565102]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "32",
+    "description": "Cetop-03, 2 Station",
+    "components": [
+     {
+      "name": "Manifold Block-BJ-MBS-0028_[565102]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "33",
+    "description": "Cetop-03, 3 Station",
+    "components": [
+     {
+      "name": "Manifold Block-BJ-MBS-0028_[565102]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "34",
+    "description": "Cetop-03, 4 Station",
+    "components": [
+     {
+      "name": "Manifold Block-BJ-MBS-0028_[565102]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "35",
+    "description": "Cetop-03, 5 Station",
+    "components": [
+     {
+      "name": "Manifold Block-BJ-MBS-0028_[565102]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "36",
+    "description": "Cetop-03, 6 Station",
+    "components": [
+     {
+      "name": "Manifold Block-BJ-MBS-0028_[565102]",
+      "qty": 1.0
+     }
+    ]
+   },
+   {
+    "model_code": "AX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "DC Valves",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "DCVS1",
+    "description": "with DC valve-Single Solenoid-1 No",
+    "components": []
+   },
+   {
+    "model_code": "DCVS2",
+    "description": "with DC valve-Single Solenoid-2 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DCVS3",
+    "description": "with DC valve-Single Solenoid-3 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DCVD1",
+    "description": "with DC valve-Double Solenoid-1 No",
+    "components": []
+   },
+   {
+    "model_code": "DCVD2",
+    "description": "with DC valve-Double Solenoid-2 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DCVD3",
+    "description": "with DC valve-Double Solenoid-3 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DCVD4",
+    "description": "with DC valve-Double Solenoid-4 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DCVD5",
+    "description": "with DC valve-Double Solenoid-5 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DCVD6",
+    "description": "with DC valve-Double Solenoid-6 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DCVL1",
+    "description": "with Lever Operated DCV - Single spool. (1 Lever)",
+    "components": []
+   },
+   {
+    "model_code": "DCVL2",
+    "description": "with Lever Operated DCV - 2 spool. (2 Lever)",
+    "components": []
+   },
+   {
+    "model_code": "DCVL3",
+    "description": "with Lever Operated DCV - 3 spool. (3 Lever)",
+    "components": []
+   },
+   {
+    "model_code": "DCVL4",
+    "description": "with Lever Operated DCV - 4 spool. (4 Lever)",
+    "components": []
+   },
+   {
+    "model_code": "DCVX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "TC Valves",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "TCVAB1",
+    "description": "with Modular Throttle Check valve-AB line-1 No",
+    "components": []
+   },
+   {
+    "model_code": "TCVAB2",
+    "description": "with Modular Throttle Check valve-AB line-2 Nos",
+    "components": []
+   },
+   {
+    "model_code": "TCVAB3",
+    "description": "with Modular Throttle Check valve-AB line-3 Nos",
+    "components": []
+   },
+   {
+    "model_code": "TCVAB4",
+    "description": "with Modular Throttle Check valve-AB line-4 Nos",
+    "components": []
+   },
+   {
+    "model_code": "TCVAB5",
+    "description": "with Modular Throttle Check valve-AB line-5 Nos",
+    "components": []
+   },
+   {
+    "model_code": "TCVAB6",
+    "description": "with Modular Throttle Check valve-AB line-6 Nos",
+    "components": []
+   },
+   {
+    "model_code": "TCVX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "DPOC Valves",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "DPOC1",
+    "description": "with Dual Pilot Check valve-1 No",
+    "components": []
+   },
+   {
+    "model_code": "DPOC2",
+    "description": "with Dual Pilot Check valve-2 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DPOC3",
+    "description": "with Dual Pilot Check valve-3 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DPOC4",
+    "description": "with Dual Pilot Check valve-4 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DPOC5",
+    "description": "with Dual Pilot Check valve-5 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DPOC6",
+    "description": "with Dual Pilot Check valve-6 Nos",
+    "components": []
+   },
+   {
+    "model_code": "DPOCX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Pendent",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "S1",
+    "description": "Pendent-Single Acting, Single Button, 3 Mtrs Cable",
+    "components": []
+   },
+   {
+    "model_code": "S2",
+    "description": "Pendent-Single Acting, 2 Button, 3 Mtrs Cable",
+    "components": []
+   },
+   {
+    "model_code": "D1",
+    "description": "Pendent-Double Acting, Single station , 3 mtr cable",
+    "components": []
+   },
+   {
+    "model_code": "D2",
+    "description": "Pendent-Double Acting, 2 station , 3 mtr cable",
+    "components": []
+   },
+   {
+    "model_code": "D3",
+    "description": "Pendent-Double Acting, 3 station , 3 mtr cable",
+    "components": []
+   },
+   {
+    "model_code": "DWL1",
+    "description": "Pendent-Double Acting, Single station , Wireless",
+    "components": []
+   },
+   {
+    "model_code": "DWL2",
+    "description": "Pendent-Double Acting, 2 station , Wireless",
+    "components": []
+   },
+   {
+    "model_code": "DWL4",
+    "description": "Pendent-Double Acting, 4 station , Wireless",
+    "components": []
+   },
+   {
+    "model_code": "PX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Special Addon",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "DSB1",
+    "description": "Two Speed forward, Single speed Return",
+    "components": []
+   },
+   {
+    "model_code": "DSB2",
+    "description": "Two Speed forward, Two speed Return",
+    "components": []
+   },
+   {
+    "model_code": "HP1",
+    "description": "Hand Pump cartridge type - 7cc/rev",
+    "components": []
+   },
+   {
+    "model_code": "DCBV1",
+    "description": "Dual Counter Balance valve -30lpm - 1 no",
+    "components": []
+   },
+   {
+    "model_code": "DCBV2",
+    "description": "Dual Counter Balance valve -30lpm - 2 nos",
+    "components": []
+   },
+   {
+    "model_code": "DCBV3",
+    "description": "Dual Counter Balance valve -30lpm - 3 nos",
+    "components": []
+   },
+   {
+    "model_code": "DCBV4",
+    "description": "Dual Counter Balance valve -30lpm - 4 nos",
+    "components": []
+   },
+   {
+    "model_code": "OCDC",
+    "description": "Air Oil Cooler - D-CUP-1000kcal/Hr",
+    "components": []
+   },
+   {
+    "model_code": "CPB01",
+    "description": "Double Blocking valve Block-1 no",
+    "components": []
+   },
+   {
+    "model_code": "CPB02",
+    "description": "Double Blocking valve Block-2 nos",
+    "components": []
+   },
+   {
+    "model_code": "CPB03",
+    "description": "Double Blocking valve Block-3 nos",
+    "components": []
+   },
+   {
+    "model_code": "CPB04",
+    "description": "Double Blocking valve Block-4 nos",
+    "components": []
+   },
+   {
+    "model_code": "CPB05",
+    "description": "Double Blocking valve Block-5 nos",
+    "components": []
+   },
+   {
+    "model_code": "MC",
+    "description": "Minimess Coupling-M16x2-G1/4",
+    "components": []
+   },
+   {
+    "model_code": "MB",
+    "description": "Mounting Bracket",
+    "components": []
+   },
+   {
+    "model_code": "SX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ },
+ {
+  "name": "Pressure Gauge",
+  "is_dp": false,
+  "options": [
+   {
+    "model_code": "PG70",
+    "description": "Pressure Gauge-0 to 70 Bar, 63mm Dial, Bottom Mounting, Gly.",
+    "components": []
+   },
+   {
+    "model_code": "PG160",
+    "description": "Pressure Gauge-0 to 160 Bar, 63mm Dial, Bottom Mounting, Gly.",
+    "components": []
+   },
+   {
+    "model_code": "PG250",
+    "description": "Pressure Gauge-0 to 250 Bar, 63mm Dial, Bottom Mounting, Gly.",
+    "components": []
+   },
+   {
+    "model_code": "PGX",
+    "description": "-",
+    "components": []
+   }
+  ]
+ }
+]

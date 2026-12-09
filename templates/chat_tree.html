@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Chat Question Tree{% endblock %}
+{% block page_title %}Guided Call — Question Tree{% endblock %}
+{% block head %}
+<style>
+  .tree-line { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+  .tree-node {
+    background: #fff; border: 1px solid #e0e0dd; border-radius: 8px;
+    padding: 8px 12px; flex: 1; display: flex; align-items: center;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .tree-node.system { border-left: 4px solid var(--bjfp-green); }
+  .node-key {
+    font-family: monospace; font-size: 11px; font-weight: 700;
+    background: #f1f1ee; border-radius: 4px; padding: 2px 7px;
+  }
+  .node-q { font-size: 12.5px; flex: 1; min-width: 200px; }
+  .via-label {
+    font-size: 11px; color: var(--bjfp-orange); font-weight: 600;
+    white-space: nowrap; padding-top: 10px;
+  }
+  .tree-ref, .tree-finalize, .tree-missing {
+    font-size: 11.5px; padding: 5px 12px; border-radius: 6px; flex: 1;
+  }
+  .tree-ref { color: #888; background: #f7f7f5; border: 1px dashed #ddd; }
+  .tree-finalize { color: var(--bjfp-green); background: #e8f5e9; font-weight: 700; }
+  .tree-missing { color: #c62828; background: #ffebee; font-weight: 600; }
+  .badge-soft {
+    font-size: 10px; background: #eef4ff; color: #1565c0;
+    border-radius: 4px; padding: 2px 6px; font-weight: 600;
+  }
+</style>
+{% endblock %}
+{% block content %}
+
+<div class="alert alert-info py-2" style="font-size:12.5px">
+  <i class="bi bi-info-circle me-2"></i>
+  This is the conversation the Guided Call follows, starting from the top.
+  Indentation shows what comes after each answer; orange labels show <em>which
+  answer</em> leads there. Edit any question, or add new ones and wire them in
+  via the "Next question" fields. System questions (green edge) can't be deleted.
+</div>
+
+<div class="d-flex gap-2 mb-3">
+  <a href="{{ url_for('chat_tree_edit') }}" class="btn btn-orange btn-sm">
+    <i class="bi bi-plus-lg me-1"></i>Add Question
+  </a>
+  <form method="post" action="{{ url_for('chat_tree_reset') }}" class="ms-auto"
+        onsubmit="return confirm('Replace the ENTIRE tree with the factory default? Your edits will be lost.');">
+    <button type="submit" class="btn btn-outline-danger btn-sm">
+      <i class="bi bi-arrow-counterclockwise me-1"></i>Restore Default Tree
+    </button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header-green"><i class="bi bi-diagram-2 me-2"></i>Conversation Flow</div>
+  <div class="card-body" style="background:#fafaf8">
+    {% for line in lines %}
+    <div class="tree-line" style="padding-left:{{ line.depth * 28 }}px">
+      {% if line.via %}<span class="via-label">↳ {{ line.via }}:</span>{% endif %}
+      {% if line.type == 'node' %}
+        {% set r = line.row %}
+        <div class="tree-node {% if r.is_system %}system{% endif %}">
+          <span class="node-key">{{ r.node_key }}</span>
+          <span class="node-q">{{ r.question|truncate(90) }}</span>
+          {% if r.choices %}<span class="badge-soft">{{ r.choices|length }} choices</span>
+          {% else %}<span class="badge-soft">{{ r.parse_type }}</span>{% endif %}
+          {% if r.save_key %}<span class="badge-soft" style="background:#fff3e0;color:#e65100">→ {{ r.save_key }}</span>{% endif %}
+          {% if r.skippable %}<span class="badge-soft" style="background:#f3e5f5;color:#7b1fa2">skippable</span>{% endif %}
+          <span class="ms-auto d-flex gap-1">
+            <a href="{{ url_for('chat_tree_edit', key=r.node_key) }}"
+               class="btn btn-sm btn-outline-secondary py-0" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </a>
+            {% if not r.is_system %}
+            <form method="post" action="{{ url_for('chat_tree_delete', key=r.node_key) }}"
+                  class="d-inline" onsubmit="return confirm('Delete question {{ r.node_key }}?');">
+              <button type="submit" class="btn btn-sm btn-outline-danger py-0" title="Delete">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+            {% endif %}
+          </span>
+        </div>
+      {% elif line.type == 'ref' %}
+        <div class="tree-ref"><i class="bi bi-arrow-return-left me-1"></i>continues at
+          <strong>{{ line.key }}</strong> (shown above)</div>
+      {% elif line.type == 'finalize' %}
+        <div class="tree-finalize"><i class="bi bi-check-circle me-1"></i>Calculate &amp; finish
+          → Power Calculation page</div>
+      {% elif line.type == 'missing' %}
+        <div class="tree-missing"><i class="bi bi-exclamation-triangle me-1"></i>
+          points to missing question "{{ line.key }}" — fix the reference!</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% if unreachable %}
+<div class="card mt-3">
+  <div class="card-header-orange"><i class="bi bi-plug me-2"></i>Not Connected Yet</div>
+  <div class="card-body py-2">
+    <p class="text-muted mb-2" style="font-size:12px">These questions exist but nothing
+      points to them. Wire them in by setting another question's "Next" to their key.</p>
+    {% for r in unreachable %}
+    <div class="tree-line">
+      <div class="tree-node">
+        <span class="node-key">{{ r.node_key }}</span>
+        <span class="node-q">{{ r.question|truncate(90) }}</span>
+        <span class="ms-auto d-flex gap-1">
+          <a href="{{ url_for('chat_tree_edit', key=r.node_key) }}"
+             class="btn btn-sm btn-outline-secondary py-0"><i class="bi bi-pencil"></i></a>
+          <form method="post" action="{{ url_for('chat_tree_delete', key=r.node_key) }}"
+                class="d-inline" onsubmit="return confirm('Delete question {{ r.node_key }}?');">
+            <button type="submit" class="btn btn-sm btn-outline-danger py-0">
+              <i class="bi bi-trash"></i></button>
+          </form>
+        </span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,445 @@
+{% extends "base.html" %}
+{% block title %}BOM Auto-Add Rules{% endblock %}
+{% block page_title %}BOM Auto-Add / Dependency Rules{% endblock %}
+{% block head %}
+<style>
+  .product-search-result {
+    cursor: pointer; padding: 6px 10px; border-bottom: 1px solid #eee;
+    font-size: 12px; transition: background .12s;
+  }
+  .product-search-result:hover { background: #fff8e1; }
+  .product-search-result .code { color: #888; font-size: 11px; }
+  .product-search-result .price { color: var(--bjfp-orange); font-weight: 600; }
+  .picker-results {
+    position: absolute; z-index: 1000; background: #fff;
+    border: 1px solid #ced4da; border-radius: 6px;
+    max-height: 240px; overflow-y: auto;
+    width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,.12); display: none;
+  }
+  .picker-wrap { position: relative; }
+  .rule-row td { font-size: 12px; vertical-align: middle; }
+</style>
+{% endblock %}
+{% block content %}
+
+<div class="alert alert-info py-2">
+  <i class="bi bi-info-circle me-2"></i>
+  Set up rules once here. While building a BOM on the Components step, matching rules will
+  automatically suggest dependent items (e.g. Motor → Mounting Bolts, Motor + Pump → Coupling)
+  with quantity and price pre-filled.
+</div>
+
+<div class="card mb-3">
+  <div class="card-header-orange">
+    <i class="bi bi-plus-circle me-2"></i>{{ 'Edit Rule' if rule else 'Add New Rule' }}
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('bom_rules', rid=rule.id) if rule else url_for('bom_rules') }}">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Rule Name</label>
+          <input type="text" name="name" class="form-control form-control-sm" required
+                 placeholder="e.g. Motor requires mounting bolts"
+                 value="{{ rule.name if rule else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Applies to Power Pack Type</label>
+          {% set pt = rule.pack_type if rule else 'compact' %}
+          <select name="pack_type" class="form-select form-select-sm" required>
+            <option value="compact" {% if pt == 'compact' %}selected{% endif %}>Compact Power Pack</option>
+            <option value="standard" {% if pt == 'standard' %}selected{% endif %}>Standard Power Pack (Bell Housing)</option>
+            <option value="all" {% if pt == 'all' %}selected{% endif %}>Both types</option>
+          </select>
+        </div>
+      </div>
+
+      <hr>
+      <h6 class="text-muted">Trigger — fires when this is in the BOM</h6>
+      <div class="row g-2 align-items-start">
+        <div class="col-md-3">
+          <div class="form-check">
+            <input class="form-check-input trigger-type-radio" type="radio" name="trigger_type" value="product"
+                   id="triggerTypeProduct" {% if not rule or rule.trigger_type=='product' %}checked{% endif %}>
+            <label class="form-check-label" for="triggerTypeProduct">Specific Product</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input trigger-type-radio" type="radio" name="trigger_type" value="category"
+                   id="triggerTypeCategory" {% if rule and rule.trigger_type=='category' %}checked{% endif %}>
+            <label class="form-check-label" for="triggerTypeCategory">Name Contains (keyword)</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input trigger-type-radio" type="radio" name="trigger_type" value="flow"
+                   id="triggerTypeFlow" {% if rule and rule.trigger_type=='flow' %}checked{% endif %}>
+            <label class="form-check-label" for="triggerTypeFlow">Pump flow range (lpm)</label>
+          </div>
+        </div>
+        <div class="col-md-5 picker-wrap" id="triggerProductBox">
+          <input type="text" id="triggerProductSearch" class="form-control form-control-sm"
+                 placeholder="Search Odoo product…" autocomplete="off"
+                 value="{{ rule.trigger_display if rule and rule.trigger_type=='product' else '' }}">
+          <div class="picker-results" id="triggerProductResults"></div>
+          <input type="hidden" name="trigger_odoo_id" id="trigger_odoo_id"
+                 value="{{ rule.trigger_odoo_id if rule and rule.trigger_type=='product' else '' }}">
+          <input type="hidden" name="trigger_display" id="trigger_display"
+                 value="{{ rule.trigger_display if rule and rule.trigger_type=='product' else '' }}">
+        </div>
+        <div class="col-md-5" id="triggerFlowBox" style="display:none">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">Above</span>
+            <input type="number" step="0.1" min="0" name="flow_min" class="form-control"
+                   value="{{ '%g'|format(rule.flow_min) if rule and rule.flow_min is not none else '' }}" placeholder="0">
+            <span class="input-group-text">up to</span>
+            <input type="number" step="0.1" min="0" name="flow_max" class="form-control"
+                   value="{{ '%g'|format(rule.flow_max) if rule and rule.flow_max is not none else '' }}" placeholder="no limit">
+            <span class="input-group-text">lpm</span>
+          </div>
+          <small class="text-muted">Fires once when the pump flow is more than "Above" and not more than
+            "up to". Flow comes from the gear pump in the BOM (cc/rev × speed), else from Power Calculation.</small>
+        </div>
+        <div class="col-md-5" id="triggerKeywordBox" style="display:none">
+          <input type="text" name="trigger_keyword" class="form-control form-control-sm"
+                 placeholder="e.g. 15L-H, 15L-V, 20L-H or AC Motor-3Ph*56* (comma-separated, matches any)"
+                 value="{{ rule.trigger_keyword if rule and rule.trigger_type=='category' else '' }}">
+          <small class="text-muted">Use <code>*</code> as a wildcard for any text — e.g.
+            <code>AC Motor-3Ph*56*</code> matches any 3-phase AC motor with frame size 56,
+            regardless of what's in between.</small>
+        </div>
+        <div class="col-md-4 offset-md-3 mt-1" id="triggerExcludeBox">
+          <label class="form-label small mb-0 text-muted">Except names containing (optional)</label>
+          <input type="text" name="trigger_exclude" class="form-control form-control-sm"
+                 placeholder="e.g. Tank-Rec-30L*BH, Tank-Rec-180L"
+                 value="{{ rule.trigger_exclude or '' if rule else '' }}">
+        </div>
+      </div>
+
+      <hr>
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="requires_pair" id="requiresPair"
+               {% if rule and rule.requires_pair %}checked{% endif %}>
+        <label class="form-check-label fw-semibold" for="requiresPair">
+          Also require a second item present (e.g. Motor + Pump → Coupling)
+        </label>
+      </div>
+      <div id="pairSection" style="display:none">
+        <div class="row g-2 align-items-start">
+          <div class="col-md-3">
+            <div class="form-check">
+              <input class="form-check-input pair-type-radio" type="radio" name="pair_type" value="product"
+                     id="pairTypeProduct" {% if not rule or rule.pair_type=='product' %}checked{% endif %}>
+              <label class="form-check-label" for="pairTypeProduct">Specific Product</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input pair-type-radio" type="radio" name="pair_type" value="category"
+                     id="pairTypeCategory" {% if rule and rule.pair_type=='category' %}checked{% endif %}>
+              <label class="form-check-label" for="pairTypeCategory">Name Contains (keyword)</label>
+            </div>
+          </div>
+          <div class="col-md-5 picker-wrap" id="pairProductBox">
+            <input type="text" id="pairProductSearch" class="form-control form-control-sm"
+                   placeholder="Search Odoo product…" autocomplete="off"
+                   value="{{ rule.pair_display if rule and rule.pair_type=='product' else '' }}">
+            <div class="picker-results" id="pairProductResults"></div>
+            <input type="hidden" name="pair_odoo_id" id="pair_odoo_id"
+                   value="{{ rule.pair_odoo_id if rule and rule.pair_type=='product' else '' }}">
+            <input type="hidden" name="pair_display" id="pair_display"
+                   value="{{ rule.pair_display if rule and rule.pair_type=='product' else '' }}">
+          </div>
+          <div class="col-md-5" id="pairKeywordBox" style="display:none">
+            <input type="text" name="pair_keyword" class="form-control form-control-sm"
+                   placeholder="e.g. Gear Pump or AC Motor-3Ph*56*"
+                   value="{{ rule.pair_keyword if rule and rule.pair_type=='category' else '' }}">
+            <small class="text-muted">Wildcard <code>*</code> supported here too.</small>
+          </div>
+        </div>
+      </div>
+
+      <hr>
+      <h6 class="text-muted">Dependent Items — auto-suggested to add (add as many as needed)</h6>
+      <div id="dependentRows"></div>
+      <button type="button" id="addDependentRow" class="btn btn-sm btn-outline-secondary mt-1">
+        <i class="bi bi-plus-lg me-1"></i>Add Another Dependent Item
+      </button>
+
+      <div class="mt-3 d-flex gap-2">
+        <button type="submit" class="btn btn-orange btn-sm">
+          <i class="bi bi-check-lg me-1"></i>{{ 'Save Changes' if rule else 'Add Rule' }}
+        </button>
+        {% if rule %}
+        <a href="{{ url_for('bom_rules') }}" class="btn btn-outline-secondary btn-sm">Cancel Edit</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header-green"><i class="bi bi-list-check me-2"></i>Existing Rules</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Rule Name</th>
+          <th>Trigger</th>
+          <th>Pair (if any)</th>
+          <th>Adds</th>
+          <th style="width:70px">Active</th>
+          <th style="width:90px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set group_titles = {'compact': 'Compact Power Pack rules', 'standard': 'Standard Power Pack (Bell Housing) rules', 'all': 'Rules for both types'} %}
+        {% for r in rules %}
+        {% set g = r.pack_type or 'all' %}
+        {% if loop.first or (rules[loop.index0 - 1].pack_type or 'all') != g %}
+        <tr><td colspan="6" class="fw-bold py-2"
+                style="background:{{ '#fff3e0' if g == 'compact' else ('#e8f5e9' if g == 'standard' else '#f1f1ee') }}">
+          <i class="bi bi-box-seam me-1"></i>{{ group_titles[g] }}</td></tr>
+        {% endif %}
+        <tr class="rule-row">
+          <td class="fw-semibold">{{ r.name }}</td>
+          <td>
+            {% if r.trigger_type == 'product' %}
+              <span class="badge badge-orange">Product</span> {{ r.trigger_display }}
+            {% elif r.trigger_type == 'flow' %}
+              <span class="badge text-bg-info">Pump flow</span> {{ flow_text(r) }}
+            {% else %}
+              <span class="badge text-bg-secondary">Keyword</span> "{{ r.trigger_keyword }}"
+            {% endif %}
+            {% if r.trigger_exclude %}<div class="text-muted" style="font-size:11px">except "{{ r.trigger_exclude }}"</div>{% endif %}
+          </td>
+          <td>
+            {% if r.requires_pair %}
+              {% if r.pair_type == 'product' %}
+                <span class="badge badge-orange">Product</span> {{ r.pair_display }}
+              {% else %}
+                <span class="badge text-bg-secondary">Keyword</span> "{{ r.pair_keyword }}"
+              {% endif %}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% for d in (r.dependents or []) %}
+              <div>{{ d.name }}{% if d.code %} <span class="text-muted">({{ d.code }})</span>{% endif %}
+                — {{ d.qty }} × ₹{{ '%.2f'|format(d.price or 0) }}</div>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endfor %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('toggle_bom_rule', rid=r.id) }}">
+              <button type="submit" class="btn btn-sm p-0 border-0 bg-transparent" title="Toggle active">
+                {% if r.is_active %}
+                  <span class="badge badge-green">Active</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Off</span>
+                {% endif %}
+              </button>
+            </form>
+          </td>
+          <td>
+            <a href="{{ url_for('bom_rules', rid=r.id) }}" class="btn btn-sm btn-outline-secondary" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <form method="post" action="{{ url_for('delete_bom_rule', rid=r.id) }}" class="d-inline"
+                  onsubmit="return confirm('Delete this rule?');">
+              <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No rules configured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function escHtml(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function wireProductPicker(searchId, resultsId, hiddenIdField, hiddenDisplayField, onPick) {
+  const input = document.getElementById(searchId);
+  const results = document.getElementById(resultsId);
+  let timer = null;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (hiddenIdField) document.getElementById(hiddenIdField).value = '';
+    if (q.length < 2) { results.style.display = 'none'; return; }
+    timer = setTimeout(() => {
+      fetch(`/api/products/search?q=${encodeURIComponent(q)}&limit=20`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { results.style.display = 'none'; return; }
+          results.innerHTML = '';
+          data.forEach(p => {
+            const div = document.createElement('div');
+            div.className = 'product-search-result';
+            div.innerHTML = `
+              <div class="d-flex justify-content-between">
+                <span class="fw-semibold">${escHtml(p.name)}</span>
+                <span class="price">₹${p.price.toFixed(2)}</span>
+              </div>
+              <div class="code">${escHtml(p.code || '-')}</div>`;
+            div.addEventListener('click', () => {
+              input.value = p.name;
+              if (hiddenIdField) document.getElementById(hiddenIdField).value = p.odoo_id;
+              if (hiddenDisplayField) document.getElementById(hiddenDisplayField).value = p.name;
+              results.style.display = 'none';
+              if (onPick) onPick(p);
+            });
+            results.appendChild(div);
+          });
+          results.style.display = data.length ? 'block' : 'none';
+        });
+    }, 300);
+  });
+  document.addEventListener('click', e => {
+    if (!results.contains(e.target) && e.target !== input) results.style.display = 'none';
+  });
+}
+
+wireProductPicker('triggerProductSearch', 'triggerProductResults', 'trigger_odoo_id', 'trigger_display');
+wireProductPicker('pairProductSearch', 'pairProductResults', 'pair_odoo_id', 'pair_display');
+
+// ── Dependent items — repeatable rows ───────────────────────────────────
+const dependentRowsDiv = document.getElementById('dependentRows');
+let depRowSeq = 0;
+
+function addDependentRow(dep) {
+  dep = dep || {};
+  depRowSeq++;
+  const row = document.createElement('div');
+  row.className = 'border rounded p-2 mb-2 dependent-row';
+  row.innerHTML = `
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4 picker-wrap">
+        <label class="form-label small mb-0">Search Odoo product</label>
+        <input type="text" class="form-control form-control-sm dep-search" placeholder="Search Odoo product…" autocomplete="off" value="${escHtml(dep.name || '')}">
+        <div class="picker-results dep-results"></div>
+        <input type="hidden" name="dependent_odoo_id[]" class="dep-odoo-id" value="${dep.odoo_id || ''}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-0">Code</label>
+        <input type="text" name="dependent_code[]" class="form-control form-control-sm dep-code" value="${escHtml(dep.code || '')}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0">Name</label>
+        <input type="text" name="dependent_name[]" class="form-control form-control-sm dep-name" required value="${escHtml(dep.name || '')}">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small mb-0">Qty</label>
+        <input type="number" name="dependent_qty[]" step="0.01" min="0.01" class="form-control form-control-sm" value="${dep.qty || 1}">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small mb-0">Price ₹</label>
+        <input type="number" name="dependent_price[]" step="0.01" min="0" class="form-control form-control-sm dep-price" value="${dep.price || 0}">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small mb-0">&nbsp;</label>
+        <button type="button" class="btn btn-sm btn-outline-danger w-100 dep-remove" title="Remove"><i class="bi bi-trash"></i></button>
+      </div>
+    </div>
+    <div class="row g-2 mt-1">
+      <div class="col-md-11">
+        <label class="form-label small mb-0">Note shown in suggestion (optional)</label>
+        <input type="text" name="dependent_note[]" class="form-control form-control-sm"
+               placeholder="e.g. Auto: Required by Motor mounting" value="${escHtml(dep.note || '')}">
+      </div>
+    </div>`;
+  dependentRowsDiv.appendChild(row);
+
+  const searchInput = row.querySelector('.dep-search');
+  const resultsDiv = row.querySelector('.dep-results');
+  const odooIdInput = row.querySelector('.dep-odoo-id');
+  const codeInput = row.querySelector('.dep-code');
+  const nameInput = row.querySelector('.dep-name');
+  const priceInput = row.querySelector('.dep-price');
+
+  let timer = null;
+  searchInput.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = searchInput.value.trim();
+    odooIdInput.value = '';
+    if (q.length < 2) { resultsDiv.style.display = 'none'; return; }
+    timer = setTimeout(() => {
+      fetch(`/api/products/search?q=${encodeURIComponent(q)}&limit=20`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { resultsDiv.style.display = 'none'; return; }
+          resultsDiv.innerHTML = '';
+          data.forEach(p => {
+            const div = document.createElement('div');
+            div.className = 'product-search-result';
+            div.innerHTML = `
+              <div class="d-flex justify-content-between">
+                <span class="fw-semibold">${escHtml(p.name)}</span>
+                <span class="price">₹${p.price.toFixed(2)}</span>
+              </div>
+              <div class="code">${escHtml(p.code || '-')}</div>`;
+            div.addEventListener('click', () => {
+              searchInput.value = p.name;
+              odooIdInput.value = p.odoo_id;
+              codeInput.value = p.code || '';
+              nameInput.value = p.name || '';
+              priceInput.value = p.price || 0;
+              resultsDiv.style.display = 'none';
+            });
+            resultsDiv.appendChild(div);
+          });
+          resultsDiv.style.display = data.length ? 'block' : 'none';
+        });
+    }, 300);
+  });
+  document.addEventListener('click', e => {
+    if (!resultsDiv.contains(e.target) && e.target !== searchInput) resultsDiv.style.display = 'none';
+  });
+
+  row.querySelector('.dep-remove').addEventListener('click', () => row.remove());
+}
+
+document.getElementById('addDependentRow').addEventListener('click', () => addDependentRow());
+
+const existingDependents = {{ (rule.dependents if rule else []) | tojson }};
+if (existingDependents.length) {
+  existingDependents.forEach(d => addDependentRow(d));
+} else {
+  addDependentRow();
+}
+
+function updateTriggerVisibility() {
+  const isProduct = document.getElementById('triggerTypeProduct').checked;
+  const isFlow = document.getElementById('triggerTypeFlow').checked;
+  document.getElementById('triggerProductBox').style.display = isProduct ? '' : 'none';
+  document.getElementById('triggerFlowBox').style.display = isFlow ? '' : 'none';
+  document.getElementById('triggerKeywordBox').style.display = (isProduct || isFlow) ? 'none' : '';
+  document.getElementById('triggerExcludeBox').style.display = isFlow ? 'none' : '';
+}
+document.querySelectorAll('.trigger-type-radio').forEach(r => r.addEventListener('change', updateTriggerVisibility));
+updateTriggerVisibility();
+
+function updatePairVisibility() {
+  const enabled = document.getElementById('requiresPair').checked;
+  document.getElementById('pairSection').style.display = enabled ? '' : 'none';
+  if (enabled) updatePairTypeVisibility();
+}
+function updatePairTypeVisibility() {
+  const isProduct = document.getElementById('pairTypeProduct').checked;
+  document.getElementById('pairProductBox').style.display = isProduct ? '' : 'none';
+  document.getElementById('pairKeywordBox').style.display = isProduct ? 'none' : '';
+}
+document.getElementById('requiresPair').addEventListener('change', updatePairVisibility);
+document.querySelectorAll('.pair-type-radio').forEach(r => r.addEventListener('change', updatePairTypeVisibility));
+updatePairVisibility();
+</script>
+{% endblock %}

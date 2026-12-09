@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Cylinder Configuration{% endblock %}
+{% block page_title %}Cylinder Configuration{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('cylinders', project.order_type) }}
+
+<form method="post" id="cylForm" data-autosave>
+<!-- INPUT TABLE -->
+<div class="card mb-3">
+  <div class="card-header-green"><i class="bi bi-table me-2"></i>Cylinder Specifications (Inputs)</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table calc-table mb-0">
+      <thead>
+        <tr>
+          <th style="width:90px">Cylinder Name</th>
+          <th>Qty<br><small>(Nos)</small></th>
+          <th>Bore Dia<br><small>(cm)</small></th>
+          <th>Rod Dia<br><small>(cm)</small></th>
+          <th>Stroke<br><small>(cm)</small></th>
+          <th>Time Fwd<br><small>(Sec)</small></th>
+          <th>Time Rev<br><small>(Sec)</small></th>
+          <th>Load<br><small>(Kg)</small></th>
+          <th>Angle<br><small>(Deg)</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in range(4) %}
+        {% set c = cylinders[i] if i < cylinders|length else {} %}
+        <tr>
+          <td class="row-label">{{ cyl_names[i] }}</td>
+          <td><input type="number" name="qty_{{ i }}" data-row="{{ i }}" data-field="qty" value="{{ c.qty|default(1) }}" min="1" step="1"></td>
+          <td><input type="number" name="bore_{{ i }}" data-row="{{ i }}" data-field="bore_dia" value="{{ c.bore_dia|default('') }}" step="0.01" placeholder="—"></td>
+          <td><input type="number" name="rod_{{ i }}" data-row="{{ i }}" data-field="rod_dia" value="{{ c.rod_dia|default('') }}" step="0.01" placeholder="—"></td>
+          <td><input type="number" name="stroke_{{ i }}" data-row="{{ i }}" data-field="stroke" value="{{ c.stroke|default('') }}" step="0.1" placeholder="—"></td>
+          <td><input type="number" name="time_fwd_{{ i }}" data-row="{{ i }}" data-field="time_fwd" value="{{ c.time_fwd|default('') }}" step="0.1" placeholder="—"></td>
+          <td><input type="number" name="time_rev_{{ i }}" data-row="{{ i }}" data-field="time_rev" value="{{ c.time_rev|default('') }}" step="0.1" placeholder="—"></td>
+          <td><input type="number" name="load_{{ i }}" data-row="{{ i }}" data-field="load_kg" value="{{ c.load_kg|default('') }}" step="1" placeholder="—"></td>
+          <td><input type="number" name="angle_{{ i }}" data-row="{{ i }}" data-field="angle_deg" value="{{ c.angle_deg|default(90) }}" step="1" min="1" max="90"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS TABLE -->
+<div class="card mb-3">
+  <div class="card-header-orange"><i class="bi bi-calculator me-2"></i>Calculated Results</div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+    <table class="table calc-table mb-0" id="resultsTable">
+      <thead>
+        <tr>
+          <th style="width:90px">Cylinder</th>
+          <th>Flow H.E<br><small>(lpm)</small></th>
+          <th>Flow R.E<br><small>(lpm)</small></th>
+          <th>Area<br>Ratio</th>
+          <th>HE Press<br><small>(kg/cm²)</small></th>
+          <th>RE Press<br><small>(kg/cm²)</small></th>
+          <th>Swept<br>Vol (L)</th>
+          <th>Return<br>Cap (L)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in range(4) %}
+        {% set c = cylinders[i] if i < cylinders|length else {} %}
+        <tr id="res_{{ i }}">
+          <td class="row-label">{{ cyl_names[i] }}</td>
+          <td class="derived" id="flow_he_{{ i }}">{{ '%.2f'|format(c.flow_he) if c.flow_he is defined and c.flow_he else '0.00' }}</td>
+          <td class="derived" id="flow_re_{{ i }}">{{ '%.2f'|format(c.flow_re) if c.flow_re is defined and c.flow_re else '0.00' }}</td>
+          <td class="derived" id="area_ratio_{{ i }}">{{ '%.2f'|format(c.area_ratio) if c.area_ratio is defined and c.area_ratio else '0.00' }}</td>
+          <td class="derived" id="p_he_{{ i }}">{{ '%.1f'|format(c.p_he) if c.p_he is defined and c.p_he else '0.0' }}</td>
+          <td class="derived" id="p_re_{{ i }}">{{ '%.1f'|format(c.p_re) if c.p_re is defined and c.p_re else '0.0' }}</td>
+          <td class="derived" id="swept_{{ i }}">{{ '%.2f'|format(c.swept_vol) if c.swept_vol is defined and c.swept_vol else '0.00' }}</td>
+          <td class="derived" id="retcap_{{ i }}">{{ '%.2f'|format(c.return_cap) if c.return_cap is defined and c.return_cap else '0.00' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<div class="text-end">
+  <a href="{{ url_for('order_type', pid=project.id) }}" class="btn btn-outline-secondary me-2">
+    <i class="bi bi-arrow-left me-1"></i> Back
+  </a>
+  <button type="submit" class="btn btn-orange">
+    <i class="bi bi-arrow-right me-1"></i> Next: Hyd Motor Calc
+  </button>
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PI = Math.PI;
+
+function valveSize(flow) {
+  if (flow <= 0) return '-';
+  if (flow <= 20) return 'NG4';
+  if (flow <= 40) return 'NG6';
+  if (flow <= 80) return 'NG10';
+  if (flow <= 160) return 'NG16';
+  return 'NG25';
+}
+
+function calcRow(i) {
+  const bore = parseFloat(document.querySelector(`[name=bore_${i}]`)?.value) || 0;
+  const rod  = parseFloat(document.querySelector(`[name=rod_${i}]`)?.value) || 0;
+  const stroke = parseFloat(document.querySelector(`[name=stroke_${i}]`)?.value) || 0;
+  const tFwd = parseFloat(document.querySelector(`[name=time_fwd_${i}]`)?.value) || 0;
+  const tRev = parseFloat(document.querySelector(`[name=time_rev_${i}]`)?.value) || 0;
+  const load = parseFloat(document.querySelector(`[name=load_${i}]`)?.value) || 0;
+  const angle = parseFloat(document.querySelector(`[name=angle_${i}]`)?.value) || 90;
+
+  const heArea = bore > 0 ? PI * bore * bore / 4 : 0;
+  const reArea = bore > 0 ? PI * (bore*bore - rod*rod) / 4 : 0;
+  const velFwd = tFwd > 0 ? stroke / tFwd * 60 : 0;
+  const velRev = tRev > 0 ? stroke / tRev * 60 : 0;
+  const flowHE = heArea * velFwd / 1000;
+  const flowRE = reArea * velRev / 1000;
+  const areaRatio = reArea > 0 ? heArea / reArea : 0;
+  const sweptVol = heArea * stroke / 1000;
+  const retCap = reArea * stroke / 1000;
+  const sinA = Math.sin(angle * Math.PI / 180);
+  const pHE = (sinA > 0 && heArea > 0 && load > 0) ? load / (heArea * sinA) : 0;
+  const pRE = (sinA > 0 && reArea > 0 && load > 0) ? load / (reArea * sinA) : 0;
+  const maxFlow = Math.max(flowHE, flowRE);
+
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  set(`he_area_${i}`, heArea.toFixed(2));
+  set(`re_area_${i}`, reArea.toFixed(2));
+  set(`vel_fwd_${i}`, velFwd.toFixed(2));
+  set(`vel_rev_${i}`, velRev.toFixed(2));
+  set(`flow_he_${i}`, flowHE.toFixed(2));
+  set(`flow_re_${i}`, flowRE.toFixed(2));
+  set(`area_ratio_${i}`, areaRatio.toFixed(2));
+  set(`p_he_${i}`, pHE.toFixed(1));
+  set(`p_re_${i}`, pRE.toFixed(1));
+  set(`valve_${i}`, valveSize(maxFlow));
+  set(`swept_${i}`, sweptVol.toFixed(2));
+  set(`retcap_${i}`, retCap.toFixed(2));
+}
+
+// Wire up all inputs
+document.querySelectorAll('#cylForm input[data-row]').forEach(inp => {
+  inp.addEventListener('input', () => calcRow(parseInt(inp.dataset.row)));
+});
+
+// Initial calculation on page load
+for (let i = 0; i < 4; i++) calcRow(i);
+</script>
+{% endblock %}

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+/instance/
+*.db
+/output/
+resp.html
+.env
+ecosystem.config.js

@@ -1,0 +1,218 @@
+"""Compact Power Pack Pricing — quick model-code configurator.
+
+Catalog (headings → options → Odoo components) lives in cpp_heading /
+cpp_option, seeded from cpp_seed.json (exported from the BJ-Master Data
+Google Sheet: Database + Module_BOM tabs). Every component price is read
+live from Odoo by product id; the local product cache is only a fallback.
+"""
+
+import json
+import os
+import time
+
+from database import db
+from models import CppHeading, CppOption, OdooProductCache, BomDependencyRule
+from bom_rules import compute_auto_lines, active_rules_for, pump_flow_lpm
+
+SEED_PATH = os.path.join(os.path.dirname(__file__), "cpp_seed.json")
+_PRICE_TTL = 120          # seconds a live Odoo price is reused
+_price_cache = {}         # odoo_id -> (fetched_at, {name, code, price})
+
+
+def seed_catalog():
+    """Insert the catalog from cpp_seed.json if the tables are empty."""
+    if CppHeading.query.count():
+        return
+    with open(SEED_PATH, encoding="utf-8") as f:
+        heads = json.load(f)
+    for hi, h in enumerate(heads):
+        head = CppHeading(name=h["name"], position=hi * 10, is_dp=h["is_dp"])
+        db.session.add(head)
+        for oi, o in enumerate(h["options"]):
+            desc = (o["description"] or "").strip()
+            if h["name"] == "Series":
+                default = o["model_code"] == "BJCAPP"
+            else:
+                default = desc in ("-", "") or desc.lower().startswith("without")
+            head.options.append(CppOption(
+                model_code=o["model_code"], description=desc,
+                components=[{"odoo_id": None, "name": c["name"], "qty": c["qty"]}
+                            for c in o["components"]],
+                position=oi * 10, is_default=default))
+    db.session.commit()
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# Live Odoo lookups
+# ────────────────────────────────────────────────────────────────────────────
+
+def resolve_unlinked(client, options=None):
+    """Find Odoo ids for components stored by name only. Persists matches.
+    Returns number of components newly linked."""
+    options = options if options is not None else CppOption.query.all()
+    pending = {c["name"] for o in options for c in (o.components or [])
+               if not c.get("odoo_id") and c.get("name")}
+    if not pending or client is None:
+        return 0
+    rows = client.models.execute_kw(
+        client.db, client.uid, client.password, "product.product", "search_read",
+        [[["name", "in", sorted(pending)]]], {"fields": ["id", "name"]})
+    by_name = {r["name"].strip().lower(): r["id"] for r in rows}
+    linked = 0
+    for o in options:
+        changed = False
+        comps = []
+        for c in o.components or []:
+            c = dict(c)
+            if not c.get("odoo_id"):
+                oid = by_name.get((c.get("name") or "").strip().lower())
+                if oid:
+                    c["odoo_id"] = oid
+                    linked += 1
+                    changed = True
+            comps.append(c)
+        if changed:
+            o.components = comps
+    if linked:
+        db.session.commit()
+    return linked
+
+
+def odoo_prices(client, odoo_ids):
+    """{odoo_id: {name, code, price, source}} — live from Odoo, short TTL,
+    falling back to the local product cache if Odoo can't be reached."""
+    now = time.time()
+    ids = {int(i) for i in odoo_ids if i}
+    out, stale = {}, []
+    for i in ids:
+        hit = _price_cache.get(i)
+        if hit and now - hit[0] < _PRICE_TTL:
+            out[i] = hit[1]
+        else:
+            stale.append(i)
+    if stale and client is not None:
+        try:
+            rows = client.models.execute_kw(
+                client.db, client.uid, client.password, "product.product", "read",
+                [stale], {"fields": ["id", "name", "default_code", "standard_price"]})
+            for r in rows:
+                info = {"name": r["name"], "code": r.get("default_code") or "",
+                        "price": float(r.get("standard_price") or 0), "source": "odoo"}
+                _price_cache[r["id"]] = (now, info)
+                out[r["id"]] = info
+            stale = [i for i in stale if i not in out]
+        except Exception:
+            pass
+    for i in stale:  # Odoo unreachable or id gone — use cache
+        row = OdooProductCache.query.filter_by(odoo_id=i).first()
+        if row:
+            out[i] = {"name": row.name, "code": row.default_code or "",
+                      "price": float(row.standard_price or 0), "source": "cache"}
+    return out
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# Quote builder
+# ────────────────────────────────────────────────────────────────────────────
+
+LABEL_ONLY_HEADINGS = {"Series", "Mounting"}   # describe the pack; carry no parts
+
+
+def is_none_option(opt):
+    d = (opt.description or "").strip().lower()
+    return d in ("-", "") or d.startswith("without")
+
+
+def _needs_link(heading, opt, comps):
+    """True when a selected option should cost something but isn't fully linked to Odoo."""
+    if not opt or heading.name in LABEL_ONLY_HEADINGS or is_none_option(opt):
+        return False
+    return not comps or any(not c["linked"] for c in comps)
+
+
+def build_quote(client, selections):
+    """selections: {heading_id(str|int): option_id|None}. Returns rows, auto-added
+    dependents, full model code and total — all priced live from Odoo."""
+    selections = {str(k): v for k, v in (selections or {}).items()}
+    heads = CppHeading.query.order_by(CppHeading.position).all()
+    chosen = []
+    for h in heads:
+        oid = selections.get(str(h.id))
+        opt = CppOption.query.get(int(oid)) if oid else None
+        if opt and opt.heading_id != h.id:
+            opt = None
+        chosen.append((h, opt))
+
+    picked = [o for _, o in chosen if o]
+    try:
+        resolve_unlinked(client, picked)
+    except Exception:
+        pass
+
+    rules = active_rules_for("compact")   # this configurator only builds compact packs
+    ids = {c.get("odoo_id") for o in picked for c in (o.components or [])}
+    ids |= {d.get("odoo_id") for r in rules for d in (r.dependents or [])}
+    prices = odoo_prices(client, ids)
+
+    rows, items_for_rules, total = [], [], 0.0
+    for h, o in chosen:
+        comps, row_total = [], 0.0
+        for c in (o.components if o else []) or []:
+            p = prices.get(int(c["odoo_id"])) if c.get("odoo_id") else None
+            qty = float(c.get("qty") or 1)
+            unit = p["price"] if p else 0.0
+            comps.append({"odoo_id": c.get("odoo_id"),
+                          "name": p["name"] if p else c.get("name", ""),
+                          "code": p["code"] if p else "",
+                          "qty": qty, "unit_price": round(unit, 2),
+                          "total": round(unit * qty, 2),
+                          "linked": bool(p), "source": p["source"] if p else None})
+            row_total += unit * qty
+            items_for_rules.append({"odoo_id": c.get("odoo_id"), "qty": qty,
+                                    "name": p["name"] if p else c.get("name", "")})
+        total += row_total
+        rows.append({"heading_id": h.id, "heading": h.name, "is_dp": h.is_dp,
+                     "option_id": o.id if o else None,
+                     "model_code": o.model_code if o else "",
+                     "description": o.description if o else "",
+                     "components": comps, "price": round(row_total, 2),
+                     "unpriced": _needs_link(h, o, comps)})
+
+    dependents = []   # one line per rule dependent — never merged
+    for d in compute_auto_lines(rules, items_for_rules, pump_flow_lpm(items_for_rules)):
+        p = prices.get(int(d["odoo_id"])) if d.get("odoo_id") else None
+        unit = p["price"] if p else d["rule_price"]
+        qty = float(d["qty"])
+        dependents.append({"auto_key": d["auto_key"], "rule_id": d["auto_rule_id"],
+                           "rule_name": d["auto_rule_name"], "trigger": d["auto_trigger"],
+                           "odoo_id": d["odoo_id"],
+                           "name": p["name"] if p else d["name"],
+                           "code": p["code"] if p else d["code"],
+                           "qty": qty, "unit_price": round(unit, 2),
+                           "total": round(unit * qty, 2), "note": d["auto_note"],
+                           "linked": bool(p)})
+        total += unit * qty
+
+    model_code = "-".join(r["model_code"] for r in rows)
+    return {"rows": rows, "dependents": dependents, "model_code": model_code,
+            "total": round(total, 2)}
+
+
+def quote_to_bom(quote):
+    """Flatten a quote into project.bom_items lines (same shape the Components page uses)."""
+    lines = []
+    for r in quote["rows"]:
+        for c in r["components"]:
+            lines.append({"code": c["code"], "name": c["name"], "odoo_id": c["odoo_id"],
+                          "qty": c["qty"], "unit_price": c["unit_price"], "total": c["total"],
+                          "is_key": r["is_dp"], "auto_rule_id": None,
+                          "auto_note": f'{r["heading"]}: {r["model_code"]}'})
+    for d in quote["dependents"]:
+        lines.append({"code": d["code"], "name": d["name"], "odoo_id": d["odoo_id"],
+                      "qty": d["qty"], "unit_price": d["unit_price"], "total": d["total"],
+                      "is_key": False, "auto_key": d["auto_key"], "auto_locked": False,
+                      "auto_rule_id": d["rule_id"], "auto_rule_name": d["rule_name"],
+                      "auto_trigger": d["trigger"], "auto_note": d["note"]})
+    for i, l in enumerate(lines, 1):
+        l["line"] = i
+    return lines

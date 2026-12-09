@@ -1,0 +1,34 @@
+{% macro render(active, order_type) %}
+{% set full_steps = [
+  ('customer', 'Customer'), ('order_type', 'Order Type'), ('cylinders', 'Cylinder Calc'),
+  ('hyd_motors', 'Hyd Motor Calc'), ('power', 'Power Calculation'), ('summary', 'Summary'),
+  ('components', 'Component Selection'), ('costing', 'Costing'), ('offer', 'Offer')
+] %}
+{% set direct_steps = [
+  ('customer', 'Customer'), ('order_type', 'Order Type'),
+  ('components', 'Component Selection'), ('costing', 'Costing'), ('offer', 'Offer')
+] %}
+{% set cpp_steps = [
+  ('customer', 'Customer'), ('order_type', 'Order Type'), ('cpp', 'CPP Pricing'),
+  ('components', 'Component Selection'), ('costing', 'Costing'), ('offer', 'Offer')
+] %}
+{% set steps = direct_steps if order_type == 'direct' else (cpp_steps if order_type == 'cpp' else full_steps) %}
+{% set endpoints = {'customer': 'customer', 'order_type': 'order_type', 'cylinders': 'cylinders',
+  'hyd_motors': 'hyd_motors', 'power': 'power_calc', 'summary': 'summary', 'cpp': 'cpp_pricing',
+  'components': 'components', 'costing': 'costing', 'offer': 'offer_preview'} %}
+{% set pid = project.id if project is defined and project and project.id else none %}
+{% set ns = namespace(reached=false) %}
+<div class="step-bar">
+  {% for key, label in steps %}
+    {% if key == active %}{% set ns.reached = true %}{% set cls = 'active' %}
+    {% elif not ns.reached %}{% set cls = 'done' %}
+    {% else %}{% set cls = '' %}{% endif %}
+    {% if pid and key != active %}
+      <a class="step-item step-link {{ cls }}" href="{{ url_for(endpoints[key], pid=pid) }}"
+         title="Go to {{ label }}">{{ loop.index }}. {{ label }}</a>
+    {% else %}
+      <div class="step-item {{ cls }}">{{ loop.index }}. {{ label }}</div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endmacro %}

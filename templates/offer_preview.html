@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Offer Preview{% endblock %}
+{% block page_title %}Offer Preview{% endblock %}
+{% block content %}
+{% import '_step_bar.html' as stepbar with context %}
+{{ stepbar.render('offer', project.order_type) }}
+
+<div class="d-flex gap-2 mb-3">
+  <a href="{{ url_for('costing', pid=project.id) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Costing
+  </a>
+  <a href="{{ url_for('download_offer', pid=project.id) }}" class="btn btn-green" target="_blank">
+    <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF Offer
+  </a>
+  <a href="{{ url_for('index') }}" class="btn btn-orange ms-auto">
+    <i class="bi bi-house me-1"></i> Dashboard
+  </a>
+</div>
+
+<!-- Offer Card -->
+<div class="card" style="max-width:760px;margin:auto">
+  <div class="card-body" style="font-family:'Segoe UI',sans-serif">
+    <!-- Header -->
+    <div class="text-center mb-3">
+      <h3 style="color:#E07B00;font-weight:800;margin:0">BJ FLUID POWER</h3>
+      <div style="color:#3d8b37;font-size:13px;font-style:italic">Tiny Hydraulic Solutions</div>
+    </div>
+    <hr style="border-color:#E07B00;border-width:2px">
+
+    <!-- Project Info -->
+    <table class="table table-sm table-bordered mb-3">
+      <tr>
+        <th style="width:25%;background:#f5f5f5">Project No:</th>
+        <td>{{ project.project_no }}</td>
+        <th style="background:#f5f5f5">Customer:</th>
+        <td>{{ project.customer_name }}</td>
+      </tr>
+      <tr>
+        <th style="background:#f5f5f5">Ref No:</th>
+        <td>{{ project.ref_no or '-' }}</td>
+        <th style="background:#f5f5f5">Qty:</th>
+        <td>{{ project.qty }}</td>
+      </tr>
+      {% if product_name %}
+      <tr>
+        <th style="background:#f5f5f5">Product:</th>
+        <td colspan="3" class="fw-bold">{{ product_name }}</td>
+      </tr>
+      {% endif %}
+    </table>
+
+    <p>Dear Sir,</p>
+    <p>Thank you very much for your valuable enquiry. Please find below our best offer for your reference.</p>
+
+    {% if project.offer_notes %}
+    <p>{{ project.offer_notes }}</p>
+    {% endif %}
+
+    <!-- Technical Parameters -->
+    <h6 class="fw-bold mt-3 mb-2">Technical Parameters</h6>
+    <table class="table table-sm table-bordered mb-3">
+      <thead style="background:#3d8b37;color:#fff">
+        <tr><th>Parameter</th><th>Value</th><th>Unit</th></tr>
+      </thead>
+      <tbody>
+        {% for label, val, unit in offer.tech %}
+        <tr><td>{{ label }}</td><td>{{ val }}</td><td>{{ unit }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <!-- Construction -->
+    {% if offer.construction %}
+    <h6 class="fw-bold mb-2">Power Pack Construction</h6>
+    <p class="mb-2" style="font-size:13.5px">{{ offer.intro }}</p>
+    <table class="table table-sm table-bordered mb-3" style="font-size:13px">
+      <tbody>
+        {% for label, descs in offer.construction %}
+        <tr><td class="fw-semibold" style="width:30%;background:#f5f5f5">{{ label }}</td>
+            <td>{{ descs|join('<br>'|safe) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    <p><strong>Note:</strong> Hydraulic Oil, Electrical control panel, Pipes &amp; Fittings are not in our scope.</p>
+
+    <p>We believe our offer will be satisfactory to you and we look forward to receiving your valuable Purchase Order.</p>
+    <p>Regards,<br><strong>Murali N</strong><br>+91-9019373473<br>Marketing2@bjfluidpower.in</p>
+  </div>
+</div>
+{% endblock %}

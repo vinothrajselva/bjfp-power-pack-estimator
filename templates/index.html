@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="card text-center py-3">
+      <div class="summary-stat">{{ projects|length }}</div>
+      <div class="summary-label">Recent Estimates</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <a href="{{ url_for('customer') }}" class="card text-center py-3 text-decoration-none d-block">
+      <div style="font-size:32px;color:var(--bjfp-orange)"><i class="bi bi-plus-circle"></i></div>
+      <div class="summary-label mt-1">New Estimate</div>
+    </a>
+  </div>
+  <div class="col-md-4">
+    <a href="{{ url_for('odoo_settings') }}" class="card text-center py-3 text-decoration-none d-block">
+      <div style="font-size:32px;color:var(--bjfp-green)"><i class="bi bi-cloud-check"></i></div>
+      <div class="summary-label mt-1">Odoo Settings</div>
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header-green d-flex align-items-center">
+    <i class="bi bi-list-ul me-2"></i> Recent Projects
+    <a href="{{ url_for('customer') }}" class="btn btn-sm ms-auto" style="background:#fff2;color:#fff">
+      <i class="bi bi-plus"></i> New
+    </a>
+  </div>
+  <div class="card-body p-0">
+    {% if projects %}
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Project No</th><th>Customer</th><th>Qty</th><th>Status</th><th>Updated</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in projects %}
+        <tr>
+          <td><strong>{{ p.project_no or '-' }}</strong></td>
+          <td>{{ p.customer_name or '-' }}</td>
+          <td>{{ p.qty }}</td>
+          <td>
+            <span class="badge {% if p.status == 'quoted' %}badge-green{% else %}badge-orange{% endif %}">
+              {{ p.status }}
+            </span>
+          </td>
+          <td><small class="text-muted">{{ p.updated_at.strftime('%d-%b-%Y') }}</small></td>
+          <td class="text-end">
+            <a href="{{ url_for('components', pid=p.id) if p.order_type == 'direct' else (url_for('cpp_pricing', pid=p.id) if p.order_type == 'cpp' else url_for('cylinders', pid=p.id)) }}" class="btn btn-sm btn-orange me-1">
+              <i class="bi bi-pencil"></i>
+            </a>
+            {% if p.status == 'quoted' %}
+            <a href="{{ url_for('offer_preview', pid=p.id) }}" class="btn btn-sm btn-green me-1">
+              <i class="bi bi-file-earmark-text"></i>
+            </a>
+            {% endif %}
+            <form method="post" action="{{ url_for('delete_project', pid=p.id) }}"
+                  class="d-inline" onsubmit="return confirm('Delete this project?')">
+              <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-inbox" style="font-size:40px"></i>
+      <p class="mt-2">No projects yet. <a href="{{ url_for('customer') }}">Create your first estimate</a>.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

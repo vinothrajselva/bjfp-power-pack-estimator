@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Add' if is_new else 'Edit' }} Chat Question{% endblock %}
+{% block page_title %}{{ 'Add Question' if is_new else 'Edit Question — ' ~ node.node_key }}{% endblock %}
+{% block head %}
+<style>
+  .choice-row {
+    border: 1px solid #e0e0dd; border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 8px; background: #fafaf8;
+  }
+  .form-label.small { margin-bottom: 2px; font-weight: 600; }
+  .hint { font-size: 11px; color: #888; }
+</style>
+{% endblock %}
+{% block content %}
+
+<form method="post">
+<div class="card mb-3" style="max-width:1000px">
+  <div class="card-header-orange"><i class="bi bi-chat-left-text me-2"></i>Question</div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label small">Question Key</label>
+        {% if is_new %}
+        <input type="text" name="node_key" class="form-control form-control-sm"
+               required placeholder="e.g. ask_oil_type" value="{{ node.node_key }}">
+        <div class="hint">Short unique id — lowercase, underscores. Can't be changed later.</div>
+        {% else %}
+        <input type="text" class="form-control form-control-sm" value="{{ node.node_key }}" disabled>
+        {% endif %}
+      </div>
+      <div class="col-md-8">
+        <label class="form-label small">Question text (what the SE reads to the customer)</label>
+        <textarea name="question" class="form-control form-control-sm" rows="2"
+                  {% if node.is_system and node.node_key == 'confirm' %}readonly{% endif %}
+                  >{{ node.question }}</textarea>
+        {% if node.is_system and node.node_key == 'confirm' %}
+        <div class="hint">This recap is auto-generated from the captured answers.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+      <div class="col-md-3">
+        <label class="form-label small">Input type</label>
+        <select name="input_type" id="inputType" class="form-select form-select-sm">
+          <option value="number" {% if node.input_type == 'number' %}selected{% endif %}>Number (typed)</option>
+          <option value="text"   {% if node.input_type == 'text' %}selected{% endif %}>Free text (typed)</option>
+          <option value="choice" {% if node.input_type == 'choice' %}selected{% endif %}>Choice (buttons)</option>
+        </select>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label small">Answer understanding (parser)</label>
+        <select name="parse_type" class="form-select form-select-sm">
+          {% for pid, plabel in parser_labels %}
+          <option value="{{ pid }}" {% if node.parse_type == pid %}selected{% endif %}>{{ plabel }}</option>
+          {% endfor %}
+        </select>
+        <div class="hint">How the typed answer is converted before saving.</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small">Save answer as (field key)</label>
+        <input type="text" name="save_key" class="form-control form-control-sm"
+               list="knownKeys" value="{{ node.save_key or '' }}" placeholder="leave blank = don't save">
+        <datalist id="knownKeys">
+          {% for k in known_keys %}<option value="{{ k }}">{% endfor %}
+        </datalist>
+        <div class="hint">Keys the calculation understands: {{ known_keys|join(', ') }}</div>
+      </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+      <div class="col-md-4">
+        <label class="form-label small">Placeholder (typing hint)</label>
+        <input type="text" name="placeholder" class="form-control form-control-sm"
+               value="{{ node.placeholder or '' }}" placeholder='e.g. "1500 kg" or "1.5 ton"'>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small">Next question <span class="hint">(for typed answers &amp; Skip)</span></label>
+        <select name="next_node" class="form-select form-select-sm">
+          <option value="">— none —</option>
+          <option value="FINALIZE" {% if node.next_node == 'FINALIZE' %}selected{% endif %}>
+            ✅ FINALIZE (calculate &amp; finish)</option>
+          {% for k in all_keys %}
+          <option value="{{ k }}" {% if node.next_node == k %}selected{% endif %}>{{ k }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4 d-flex align-items-end gap-4 pb-1">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="skippable" id="skippable"
+                 {% if node.skippable %}checked{% endif %}>
+          <label class="form-check-label small" for="skippable">Skippable</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="allow_text" id="allowText"
+                 {% if node.allow_text %}checked{% endif %}>
+          <label class="form-check-label small" for="allowText">Allow typed text</label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3" style="max-width:1000px" id="choicesCard">
+  <div class="card-header-green d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-ui-radios me-2"></i>Answer Choices (buttons)</span>
+    <button type="button" id="addChoice" class="btn btn-sm py-0" style="background:#fff3;color:#fff">
+      <i class="bi bi-plus-lg me-1"></i>Add Choice
+    </button>
+  </div>
+  <div class="card-body">
+    <p class="hint mb-2">Each choice is a button the SE can tap. "Keywords" let typed free
+      text match this choice (comma-separated). "Sets values" stores extra fields when picked
+      (e.g. <code>branch=cylinder, angle_deg=90</code>). "Then go to" is where the
+      conversation continues.</p>
+    <div id="choiceRows">
+      {% for c in node.choice_rows %}
+      <div class="choice-row">
+        <div class="row g-2">
+          <div class="col-md-2">
+            <label class="form-label small">Id</label>
+            <input type="text" name="choice_id[]" class="form-control form-control-sm" value="{{ c.id }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small">Button label</label>
+            <input type="text" name="choice_label[]" class="form-control form-control-sm" value="{{ c.label }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small">Keywords (free-text match)</label>
+            <input type="text" name="choice_keywords[]" class="form-control form-control-sm" value="{{ c.keywords }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small">Then go to</label>
+            <select name="choice_next[]" class="form-select form-select-sm">
+              <option value="">(use question's Next)</option>
+              <option value="FINALIZE" {% if c.next == 'FINALIZE' %}selected{% endif %}>✅ FINALIZE</option>
+              {% for k in all_keys %}
+              <option value="{{ k }}" {% if c.next == k %}selected{% endif %}>{{ k }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="row g-2 mt-1">
+          <div class="col-md-9">
+            <label class="form-label small">Sets values (key=value, comma-separated)</label>
+            <input type="text" name="choice_set[]" class="form-control form-control-sm"
+                   value="{{ c.set }}" placeholder="e.g. branch=cylinder, angle_deg=90">
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <button type="button" class="btn btn-sm btn-outline-danger w-100 remove-choice">
+              <i class="bi bi-trash me-1"></i>Remove
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="d-flex gap-2" style="max-width:1000px">
+  <button type="submit" class="btn btn-orange">
+    <i class="bi bi-check-lg me-1"></i>{{ 'Add Question' if is_new else 'Save Changes' }}
+  </button>
+  <a href="{{ url_for('chat_tree') }}" class="btn btn-outline-secondary">Cancel</a>
+</div>
+</form>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const allKeysOptions = `<option value="">(use question's Next)</option>
+<option value="FINALIZE">✅ FINALIZE</option>
+{% for k in all_keys %}<option value="{{ k }}">{{ k }}</option>{% endfor %}`;
+
+function addChoiceRow() {
+  const div = document.createElement('div');
+  div.className = 'choice-row';
+  div.innerHTML = `
+    <div class="row g-2">
+      <div class="col-md-2">
+        <label class="form-label small">Id</label>
+        <input type="text" name="choice_id[]" class="form-control form-control-sm" placeholder="auto">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small">Button label</label>
+        <input type="text" name="choice_label[]" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Keywords (free-text match)</label>
+        <input type="text" name="choice_keywords[]" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Then go to</label>
+        <select name="choice_next[]" class="form-select form-select-sm">${allKeysOptions}</select>
+      </div>
+    </div>
+    <div class="row g-2 mt-1">
+      <div class="col-md-9">
+        <label class="form-label small">Sets values (key=value, comma-separated)</label>
+        <input type="text" name="choice_set[]" class="form-control form-control-sm"
+               placeholder="e.g. branch=cylinder, angle_deg=90">
+      </div>
+      <div class="col-md-3 d-flex align-items-end">
+        <button type="button" class="btn btn-sm btn-outline-danger w-100 remove-choice">
+          <i class="bi bi-trash me-1"></i>Remove
+        </button>
+      </div>
+    </div>`;
+  document.getElementById('choiceRows').appendChild(div);
+}
+
+document.getElementById('addChoice').addEventListener('click', addChoiceRow);
+document.getElementById('choiceRows').addEventListener('click', e => {
+  const btn = e.target.closest('.remove-choice');
+  if (btn) btn.closest('.choice-row').remove();
+});
+
+// Show/hide the choices card based on input type
+const inputType = document.getElementById('inputType');
+function toggleChoices() {
+  document.getElementById('choicesCard').style.display =
+    inputType.value === 'choice' ? '' : 'none';
+}
+inputType.addEventListener('change', toggleChoices);
+toggleChoices();
+</script>
+{% endblock %}
