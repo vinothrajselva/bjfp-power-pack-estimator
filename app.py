@@ -1650,6 +1650,12 @@ def download_offer(pid):
 @app.route("/project/<int:pid>/delete", methods=["POST"])
 def delete_project(pid):
     project = Project.query.get_or_404(pid)
+    # Postgres enforces the foreign keys (SQLite did not): remove the project's
+    # guided-call transcripts first, or the delete fails for projects that have them.
+    session_ids = [s.id for s in ChatSession.query.filter_by(project_id=pid)]
+    if session_ids:
+        ChatMessage.query.filter(ChatMessage.session_id.in_(session_ids)).delete(synchronize_session=False)
+        ChatSession.query.filter(ChatSession.id.in_(session_ids)).delete(synchronize_session=False)
     db.session.delete(project)
     db.session.commit()
     return redirect(url_for("index"))
