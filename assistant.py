@@ -50,6 +50,9 @@ Projects go: Customer → Order Type → (Calculated) Cylinder Calc → Hyd Moto
 - Cylinder Calc: up to 4 rows (CYL A–D). Inputs: Qty, bore/rod/stroke in mm, time forward/reverse (s), load (kg, the TOTAL load shared by the Qty cylinders), angle (deg, 90 = vertical), Step (operation sequence). Cylinders with the same Step move together, so their flows add; steps run one after another, so the pump is sized for the busiest step.
 - Power Calculation: user picks a gear pump (displacement cc/rev × motor rpm) and an electric motor; pressure can be overridden manually; efficiency default 0.75. Pack type (compact/standard) is chosen here. Compact packs are limited to pump flow ≤ {compact_max} lpm.
 - Component Selection: BOM lines from Odoo; BOM Auto-Add Rules add dependent items automatically (shown with the rule reason), split by pack type.
+  The same item appearing on several BOM lines is BY DESIGN: each auto-added line belongs to one rule so the reason stays visible (the "Combined view" button shows them merged). Never suggest merging such lines; only flag a duplicate if neither line is auto-added.
+- The margin factor on Costing is chosen per quote; mention a non-default value only as information, not as a problem.
+- Retract pressure: the app applies the full load to the annulus area in both directions. For a vertical lift lowered by gravity (load assists retraction) the real retract pressure is low — say so, and size the motor on the extend/lift pressure unless the pump must push the load down.
 - Costing: BOM total + design % + assembly % + testing % = subtotal; sale price = subtotal ÷ margin factor (default 0.8).
 
 # Formulas the app uses (internal units: cm, cm², kg/cm²)
@@ -221,6 +224,8 @@ def project_checks(p):
         if summ["max_pressure_bar"] > 210:
             add("warning", f"Cylinder pressure {summ['max_pressure_bar']} bar is high for gear pumps — check pump rating or increase bore.")
         for c in cyls:
+            if c.get("bore_dia") and not (float(c.get("time_fwd") or 0) and float(c.get("time_rev") or 0)):
+                add("warning", f"{c.get('name')}: extend or retract time is 0 — that direction's flow is not calculated.")
             if c.get("bore_dia") and c.get("rod_dia", 0) >= c["bore_dia"]:
                 add("error", f"{c.get('name')}: rod diameter is not smaller than bore.")
     if p.pack_type == "compact" and float(pw.get("pump_flow") or 0) > COMPACT_MAX_FLOW_LPM:
