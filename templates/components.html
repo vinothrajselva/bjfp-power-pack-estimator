@@ -3,6 +3,7 @@
 {% block page_title %}Select Components &amp; Build BOM{% endblock %}
 {% block head %}
 <style>
+  .qty-input.no-stock { background: #ffe3e3; border-color: #f1aeb5; }
   .product-search-result {
     cursor: pointer; padding: 6px 10px; border-bottom: 1px solid #eee;
     font-size: 12px; transition: background .12s;
@@ -390,7 +391,38 @@ function addRow(it, before = null) {
   before ? bomBody.insertBefore(tr, before) : bomBody.appendChild(tr);
   wireRow(tr);
   renumberRows(); recalcTotal();
+  scheduleStockCheck();
   return tr;
+}
+
+// ── Stock: qty box turns light red when the item is not in stock in Odoo ──
+const STOCK = {};
+let stockTimer = null;
+function scheduleStockCheck() {
+  clearTimeout(stockTimer);
+  stockTimer = setTimeout(checkStock, 300);
+}
+function paintStock() {
+  bomBody.querySelectorAll('tr.bom-row').forEach(tr => {
+    const id = tr.querySelector('[name="odoo_id[]"]')?.value;
+    const inp = tr.querySelector('.qty-input');
+    if (!inp) return;
+    const s = id ? STOCK[id] : undefined;
+    inp.classList.toggle('no-stock', s !== undefined && s <= 0);
+    inp.title = s === undefined ? '' : (s <= 0 ? 'Not in stock in Odoo' : `In stock: ${+s.toFixed(2)}`);
+  });
+}
+async function checkStock() {
+  const ids = [...new Set([...bomBody.querySelectorAll('[name="odoo_id[]"]')]
+    .map(i => i.value).filter(v => v && !(v in STOCK)))];
+  if (ids.length) {
+    try {
+      const r = await fetch('/api/stock?ids=' + ids.join(','));
+      const d = await r.json();
+      Object.assign(STOCK, d.stock || {});
+    } catch (e) { /* Odoo unreachable — leave boxes uncoloured */ }
+  }
+  paintStock();
 }
 
 function wireRow(tr) {

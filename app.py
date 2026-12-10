@@ -1469,6 +1469,22 @@ def _live_product_json(r, tag_names):
             "tags": [tag_names.get(t, "") for t in tids if tag_names.get(t)]}
 
 
+@app.route("/api/stock")
+def api_stock():
+    """Live on-hand stock from Odoo for ?ids=1,2,3 → {odoo_id: qty_available}."""
+    ids = sorted({int(x) for x in request.args.get("ids", "").split(",") if x.strip().isdigit()})[:300]
+    client = get_odoo_client()
+    if not ids or client is None:
+        return jsonify(stock={})
+    try:
+        rows = client.models.execute_kw(client.db, client.uid, client.password, "product.product",
+                                        "search_read", [[["id", "in", ids]]],
+                                        {"fields": ["id", "qty_available"]})
+    except Exception as e:
+        return jsonify(stock={}, error=str(e)), 502
+    return jsonify(stock={str(r["id"]): float(r.get("qty_available") or 0) for r in rows})
+
+
 @app.route("/api/product-tags")
 def api_product_tags():
     """Odoo product tags matching ?q=, with how many products carry each."""
