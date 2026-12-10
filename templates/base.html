@@ -138,7 +138,7 @@
     </a>
     {% if is_admin %}
     <a href="{{ url_for('ai_notes') }}" class="nav-link {% if request.endpoint == 'ai_notes' %}active{% endif %}">
-      <i class="bi bi-journal-bookmark"></i> Assistant Notebook
+      <i class="bi bi-journal-bookmark"></i> Madhi's Notebook
     </a>
     {% endif %}
     {% if admin_required %}
@@ -161,6 +161,16 @@
         <span class="badge text-bg-secondary">{{ project.customer_name or 'No Customer' }}</span>
       {% endif %}
     </div>
+    {% if is_admin %}
+    <div id="bellWrap" class="ms-3">
+      <button type="button" id="bellBtn" title="Madhi alerts"><i class="bi bi-bell"></i><span id="bellCount" class="d-none"></span></button>
+      <div id="bellMenu" class="d-none">
+        <div class="bell-head"><b>Alerts</b>
+          <button type="button" class="btn btn-sm btn-link ms-auto p-0" id="bellReadAll">Mark all read</button></div>
+        <div id="bellList"><div class="bell-empty">Checking…</div></div>
+      </div>
+    </div>
+    {% endif %}
   </div>
   <div class="content-area">
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -179,11 +189,11 @@
 {% block scripts %}{% endblock %}
 {% if is_admin %}
 <!-- AI assistant -->
-<button id="aiFab" type="button" title="Power Pack Assistant"><i class="bi bi-stars"></i></button>
+<button id="aiFab" type="button" title="Ask Madhi"><i class="bi bi-stars"></i></button>
 <div id="aiPanel" class="d-none" data-pid="{{ project.id if project is defined and project else '' }}"
      data-page="{{ self.page_title() | striptags | trim }}">
   <div class="ai-head">
-    <i class="bi bi-stars"></i> <b>Power Pack Assistant</b>
+    <i class="bi bi-stars"></i> <b>Madhi</b>
     <span class="ai-scope"></span>
     <button type="button" class="btn btn-sm btn-link text-white ms-auto p-0 me-2" id="aiNew" title="New chat"><i class="bi bi-plus-square"></i></button>
     <button type="button" class="btn btn-sm btn-link text-white p-0" id="aiClose" title="Close"><i class="bi bi-x-lg"></i></button>
@@ -202,6 +212,7 @@
 </div>
 <link rel="stylesheet" href="{{ url_for('static', filename='assistant.css') }}">
 <script src="{{ url_for('static', filename='assistant.js') }}" defer></script>
+<script src="{{ url_for('static', filename='alerts.js') }}" defer></script>
 {% endif %}
 </body>
 </html>

@@ -21,7 +21,8 @@ import chat_flow
 import cpp
 import auto_bom
 import assistant
-from models import AiChat, AiNote
+import alerts
+from models import AiChat, AiNote, AiAlert
 from datetime import datetime
 
 def database_url():
@@ -1758,6 +1759,90 @@ def ai_chat_send():
     return jsonify(chat_id=chat.id, reply=reply, tools=tools,
                    cost_inr=round((chat.cost_usd or 0) * assistant.USD_TO_INR, 2),
                    today_inr=round(assistant.spent_today() * assistant.USD_TO_INR, 2))
+
+
+# ── Watchdog: re-check a project after every successful change ─────────────
+_PROJECT_PATH = re.compile(r"^/(?:api/)?project/(\d+)/")
+
+
+@app.after_request
+def watchdog_after_save(resp):
+    if request.method == "POST" and resp.status_code < 400:
+        m = _PROJECT_PATH.match(request.path)
+        if m and not request.path.endswith("/delete"):
+            try:
+                p = db.session.get(Project, int(m.group(1)))
+                if p:
+                    alerts.check_project(p)
+                    db.session.commit()
+            except Exception:
+                db.session.rollback()
+                app.logger.exception("watchdog check failed")
+    return resp
+
+
+@app.errorhandler(500)
+def watchdog_server_error(e):
+    orig = getattr(e, "original_exception", None) or e
+    try:
+        db.session.rollback()
+        alerts.system_alert(f"error:{request.endpoint}:{type(orig).__name__}"[:120],
+                            f"App error on {request.method} {request.path}: {type(orig).__name__}: {orig}")
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    return "Internal Server Error — the error was logged in the bell.", 500
+
+
+def _alert_link(a):
+    if a.project_id and a.page:
+        return f"/project/{a.project_id}/{a.page}"
+    return None
+
+
+@app.route("/api/alerts")
+def api_alerts():
+    g = _ai_guard()
+    if g:
+        return g
+    try:
+        alerts.sweep(get_odoo_client)
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("watchdog sweep failed")
+    rows = alerts.open_alerts()
+    pids = {a.project_id for a in rows if a.project_id}
+    names = {p.id: f"{p.project_no or 'Draft'} · {p.customer_name or ''}".strip(" ·")
+             for p in Project.query.filter(Project.id.in_(pids))} if pids else {}
+    items = [{"id": a.id, "level": a.level, "source": a.source, "msg": a.msg,
+              "project_id": a.project_id, "project": names.get(a.project_id, "App" if not a.project_id else f"Project {a.project_id}"),
+              "link": _alert_link(a), "unread": a.read_at is None,
+              "when": a.updated_at.strftime("%d-%b %H:%M") if a.updated_at else ""} for a in rows]
+    return jsonify(items=items, unread=sum(1 for i in items if i["unread"]))
+
+
+@app.route("/api/alerts/<int:aid>/dismiss", methods=["POST"])
+def api_alert_dismiss(aid):
+    g = _ai_guard()
+    if g:
+        return g
+    a = db.session.get(AiAlert, aid)
+    if a:
+        a.dismissed_at = datetime.now()
+        db.session.commit()
+    return jsonify(ok=True)
+
+
+@app.route("/api/alerts/read-all", methods=["POST"])
+def api_alerts_read_all():
+    g = _ai_guard()
+    if g:
+        return g
+    now = datetime.now()
+    for a in AiAlert.query.filter(AiAlert.read_at.is_(None), AiAlert.resolved_at.is_(None)):
+        a.read_at = now
+    db.session.commit()
+    return jsonify(ok=True)
 
 
 @app.route("/ai-notes", methods=["GET", "POST"])

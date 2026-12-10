@@ -85,8 +85,8 @@
 
   function welcome() {
     add('assistant', pid
-      ? 'Hi Vinoth — I can see this project. Ask me to check it, explain a figure, or look something up in Odoo.'
-      : 'Hi Vinoth — ask me anything about hydraulic power packs, your projects or Odoo products.');
+      ? 'Hi Vinoth, I\'m Madhi — I can see this project. Ask me to check it, explain a figure, or look something up in Odoo.'
+      : 'Hi Vinoth, I\'m Madhi — ask me anything about hydraulic power packs, your projects or Odoo products.');
   }
 
   async function load() {
@@ -142,6 +142,12 @@
   text.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(text.value); }
   });
+  // let other scripts (the bell) open the panel and ask a question
+  window.madhiAsk = function (msg) {
+    panel.classList.remove('d-none');
+    const go = () => sendMsg(msg);
+    if (!loaded) load().then(go); else go();
+  };
   document.querySelectorAll('#aiChips .btn').forEach(b =>
     b.addEventListener('click', () => sendMsg(b.textContent)));
   if (!pid) document.getElementById('aiChips').style.display = 'none';

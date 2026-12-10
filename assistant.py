@@ -1,4 +1,4 @@
-"""AI assistant ("Power Pack Assistant") — Claude Haiku 5.5 with read-only tools.
+"""AI assistant "Madhi" — Claude Haiku 5.5 with read-only tools.
 
 The model never does hydraulic arithmetic in its head: it calls the same
 calculations.py functions the pages use, reads the project from the DB and
@@ -13,7 +13,7 @@ from datetime import datetime, date
 import anthropic
 
 from database import db
-from models import Project, AiChat, AiNote, AiUsageDay
+from models import Project, AiChat, AiNote, AiUsageDay, AiAlert
 from calculations import (calculate_cylinder, calculate_power_summary, calc_pump_flow,
                           calc_theoretical_power_kw, calc_installed_power_kw,
                           standard_motor_kw, kw_to_hp, kgcm2_to_bar, valve_size_for_flow,
@@ -34,7 +34,7 @@ ODOO_READ_MODELS = {
     "stock.quant", "account.move", "account.move.line",
 }
 
-SYSTEM_PROMPT = """You are the Power Pack Assistant inside BJ Fluid Power's "Power Pack Estimator" web app (BJ Fluid Power, India — hydraulic power packs, cylinders, valves and components). You talk to Vinoth, who designs and quotes hydraulic power packs. Be a sharp, practical hydraulic application engineer and estimator.
+SYSTEM_PROMPT = """You are Madhi, the AI assistant inside BJ Fluid Power's "Power Pack Estimator" web app (BJ Fluid Power, India — hydraulic power packs, cylinders, valves and components). You talk to Vinoth, who designs and quotes hydraulic power packs. Be a sharp, practical hydraulic application engineer and estimator.
 
 # How to work
 - Use tools for every number. Never compute flows, pressures, powers or prices in your head — call calc_cylinder / calc_power / calc_pump, and read the project with get_project. Quote the figures the tools return.
@@ -136,6 +136,9 @@ TOOLS = [
                            "fields": {"type": "array", "items": {"type": "string"}},
                            "limit": {"type": "integer"}, "order": {"type": "string"}},
                           ["model", "domain", "fields"])},
+    {"name": "list_alerts",
+     "description": "Open watchdog alerts (the bell): rule-check problems, Odoo cost changes, archived Odoo items, app errors. Optionally for one project.",
+     "input_schema": _obj({"project_id": {"type": "integer"}}, [])},
     {"name": "remember_note",
      "description": "Save a rule, preference or fact Vinoth wants you to remember for future chats.",
      "input_schema": _obj({"note": {"type": "string"}}, ["note"])},
@@ -192,9 +195,14 @@ def tool_get_project(args, ctx):
 
 
 def project_checks(p):
-    """Fixed rule checks. Returns a list of {level, msg}. Also used by the watchdog later."""
+    """Fixed rule checks. Returns [{level, key, page, msg}].
+    level: error | warning | info | todo (todo = step not done yet; the bell ignores it).
+    key is stable per kind of problem so the watchdog can de-duplicate alerts."""
     issues = []
-    add = lambda lvl, msg: issues.append({"level": lvl, "msg": msg})
+
+    def add(level, key, page, msg):
+        issues.append({"level": level, "key": key, "page": page, "msg": msg})
+
     pw = p.power_data or {}
     cyls = _cylinders(p)
     summ = calculate_power_summary(cyls, p.motor_data or [], float(pw.get("efficiency") or 0.75)) \
@@ -203,55 +211,64 @@ def project_checks(p):
         need = summ["max_flow_lpm"]
         pump_flow = float(pw.get("pump_flow") or 0)
         if not pw:
-            add("warning", "Power Calculation not saved yet.")
+            add("todo", "power_missing", "power", "Power Calculation not saved yet.")
         elif pump_flow and need and pump_flow < need * 0.98:
             short = round((1 - pump_flow / need) * 100)
-            add("error" if short > 10 else "warning",
+            add("error" if short > 10 else "warning", "pump_low", "power",
                 f"Pump flow {pump_flow} lpm is {short}% below the required {need} lpm (busiest step) "
                 f"— cylinders will be about {short}% slower than the specified times.")
         elif pump_flow and need and pump_flow > need * 1.5:
-            add("info", f"Pump flow {pump_flow} lpm is >50% above the required {need} lpm — cylinders will run faster than specified; check if intended.")
+            add("info", "pump_high", "power",
+                f"Pump flow {pump_flow} lpm is >50% above the required {need} lpm — cylinders will run "
+                f"faster than specified; check if intended.")
         bar = float(pw.get("manual_pressure_bar") or 0) or summ["max_pressure_bar"]
         flow = pump_flow or need
-        if flow and bar:
+        if pw and flow and bar:
             req_kw = calc_installed_power_kw(calc_theoretical_power_kw(bar, flow),
                                              float(pw.get("efficiency") or 0.75))
             motor_kw = float(pw.get("std_motor_kw") or 0)
             if motor_kw and motor_kw < req_kw * 0.98:
-                add("error", f"Motor {motor_kw} kW is below the required {req_kw} kW ({flow} lpm at {bar} bar).")
-        if pw and abs(float(pw.get("max_flow_lpm") or 0) - (pump_flow or need)) > 0.05 and not pump_flow:
-            add("warning", "Saved power figures differ from current cylinder data — re-save Power Calculation.")
+                add("error", "motor_low", "power",
+                    f"Motor {motor_kw} kW is below the required {req_kw} kW ({flow} lpm at {bar} bar).")
         if summ["max_pressure_bar"] > 210:
-            add("warning", f"Cylinder pressure {summ['max_pressure_bar']} bar is high for gear pumps — check pump rating or increase bore.")
+            add("warning", "pressure_high", "cylinders",
+                f"Cylinder pressure {summ['max_pressure_bar']} bar is high for gear pumps — check pump "
+                f"rating, increase bore, or confirm the retract load (gravity lowering?).")
         for c in cyls:
+            nm = c.get("name") or "cylinder"
             if c.get("bore_dia") and not (float(c.get("time_fwd") or 0) and float(c.get("time_rev") or 0)):
-                add("warning", f"{c.get('name')}: extend or retract time is 0 — that direction's flow is not calculated.")
+                add("warning", f"time_zero:{nm}", "cylinders",
+                    f"{nm}: extend or retract time is 0 — that direction's flow is not calculated.")
             if c.get("bore_dia") and c.get("rod_dia", 0) >= c["bore_dia"]:
-                add("error", f"{c.get('name')}: rod diameter is not smaller than bore.")
+                add("error", f"rod_ge_bore:{nm}", "cylinders", f"{nm}: rod diameter is not smaller than bore.")
     if p.pack_type == "compact" and float(pw.get("pump_flow") or 0) > COMPACT_MAX_FLOW_LPM:
-        add("error", f"Compact pack but pump flow {pw.get('pump_flow')} lpm > {COMPACT_MAX_FLOW_LPM} lpm limit.")
+        add("error", "compact_flow", "power",
+            f"Compact pack but pump flow {pw.get('pump_flow')} lpm > {COMPACT_MAX_FLOW_LPM} lpm limit.")
     if p.order_type == "calculated" and pw and not p.pack_type:
-        add("warning", "Pack type (compact/standard) not chosen.")
+        add("todo", "pack_type", "power", "Pack type (compact/standard) not chosen.")
     bom = p.bom_items or []
     if not bom:
-        add("warning", "BOM is empty.")
+        add("todo", "bom_empty", "components", "BOM is empty.")
     else:
         zero = [b.get("name") for b in bom if not float(b.get("unit_price") or 0)]
         if zero:
-            add("warning", f"{len(zero)} BOM item(s) have ₹0 cost: " + "; ".join(zero[:8]))
+            add("warning", "zero_cost", "components",
+                f"{len(zero)} BOM item(s) have ₹0 cost: " + "; ".join(zero[:8]))
         names = " ".join((b.get("name") or "").lower() for b in bom)
         if p.order_type == "calculated" and pw.get("pump_name") and "pump" not in names:
-            add("warning", "Pump selected in Power Calculation is not in the BOM.")
+            add("warning", "pump_not_in_bom", "components", "Pump selected in Power Calculation is not in the BOM.")
         if p.order_type == "calculated" and pw.get("motor_name") and "motor" not in names:
-            add("warning", "Motor selected in Power Calculation is not in the BOM.")
+            add("warning", "motor_not_in_bom", "components", "Motor selected in Power Calculation is not in the BOM.")
         bom_total = round(sum(float(b.get("total") or 0) for b in bom), 2)
         cd = p.cost_data or {}
         if cd and abs(float(cd.get("bom_total") or 0) - bom_total) > 1:
-            add("warning", f"Costing uses BOM total ₹{cd.get('bom_total')} but BOM is now ₹{bom_total} — re-save Costing.")
+            add("warning", "costing_stale", "costing",
+                f"Costing uses BOM total ₹{cd.get('bom_total')} but the BOM is now ₹{bom_total} — re-save Costing"
+                + (" and re-issue the offer." if p.status == "quoted" else "."))
         if not cd:
-            add("info", "Costing not saved yet.")
+            add("todo", "costing_missing", "costing", "Costing not saved yet.")
     if not issues:
-        add("ok", "No rule-check problems found.")
+        add("ok", "ok", "summary", "No rule-check problems found.")
     return issues
 
 
@@ -330,6 +347,15 @@ def tool_odoo_search_read(args, ctx):
     return {"count": len(rows), "rows": rows}
 
 
+def tool_list_alerts(args, ctx):
+    q = AiAlert.query.filter(AiAlert.resolved_at.is_(None))
+    if args.get("project_id"):
+        q = q.filter_by(project_id=int(args["project_id"]))
+    return [{"project_id": a.project_id, "level": a.level, "source": a.source, "msg": a.msg,
+             "dismissed": bool(a.dismissed_at), "since": str(a.created_at)[:16]}
+            for a in q.order_by(AiAlert.updated_at.desc()).limit(40)]
+
+
 def tool_remember_note(args, ctx):
     note = (args.get("note") or "").strip()[:1000]
     if not note:
@@ -344,6 +370,7 @@ HANDLERS = {
     "calc_cylinder": tool_calc_cylinder, "calc_power": tool_calc_power,
     "calc_pump": tool_calc_pump, "list_projects": tool_list_projects,
     "odoo_search_read": tool_odoo_search_read, "remember_note": tool_remember_note,
+    "list_alerts": tool_list_alerts,
 }
 
 

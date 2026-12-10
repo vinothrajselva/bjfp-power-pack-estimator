@@ -185,3 +185,27 @@ class AiUsageDay(db.Model):
     day = db.Column(db.String(10), primary_key=True)   # YYYY-MM-DD
     cost_usd = db.Column(db.Float, default=0.0)
     requests = db.Column(db.Integer, default=0)
+
+
+class AiAlert(db.Model):
+    """Watchdog alert shown in the bell. One row per (project, key) while the problem lasts."""
+    __tablename__ = "ai_alert"
+    id = db.Column(db.Integer, primary_key=True)
+    project_id = db.Column(db.Integer, index=True)    # None = system alert
+    key = db.Column(db.String(120), nullable=False)   # problem kind, for de-duplication
+    level = db.Column(db.String(10), default="warning")   # error | warning | info
+    source = db.Column(db.String(20), default="check")    # check | odoo | system
+    page = db.Column(db.String(30))                  # project step to open
+    msg = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now)
+    read_at = db.Column(db.DateTime)
+    dismissed_at = db.Column(db.DateTime)            # user hid it; reappears only if it gets worse
+    resolved_at = db.Column(db.DateTime)             # problem gone
+
+
+class AiState(db.Model):
+    """Small key/value store (last watchdog sweep time etc.)."""
+    __tablename__ = "ai_state"
+    key = db.Column(db.String(50), primary_key=True)
+    value = db.Column(db.String(500))

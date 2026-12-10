@@ -39,3 +39,29 @@
 #aiPanel .ai-input textarea { resize: none; font-size: 13px; }
 #aiPanel .ai-foot { font-size: 10.5px; color: #8a96a6; padding: 0 12px 6px; background: #fff; }
 #aiPanel .ai-typing { color: #8a96a6; font-style: italic; }
+
+/* Madhi's bell */
+#bellWrap { position: relative; }
+#bellBtn { position: relative; border: none; background: none; font-size: 19px; color: #46566a; padding: 2px 6px; }
+#bellBtn:hover { color: #e07b00; }
+#bellBtn.has-error { color: #c62828; }
+#bellCount {
+  position: absolute; top: -3px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 9px; background: #e07b00; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px;
+}
+#bellBtn.has-error #bellCount { background: #c62828; }
+#bellMenu {
+  position: absolute; right: 0; top: 34px; z-index: 1060; width: 400px; max-width: 90vw;
+  max-height: 70vh; overflow-y: auto; background: #fff; border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.22); font-size: 12.5px;
+}
+#bellMenu .bell-head { display: flex; align-items: center; padding: 9px 12px; border-bottom: 1px solid #e8ecf1; position: sticky; top: 0; background: #fff; }
+#bellMenu .bell-head .btn-link { font-size: 12px; text-decoration: none; }
+#bellMenu .bell-empty { padding: 18px; color: #8a96a6; text-align: center; }
+#bellMenu .bell-item { display: flex; gap: 9px; padding: 9px 12px; border-bottom: 1px solid #f0f2f5; }
+#bellMenu .bell-item.unread { background: #fff8ee; }
+#bellMenu .bell-item > i { font-size: 15px; margin-top: 1px; }
+#bellMenu .bell-proj { font-weight: 600; color: #1a2332; }
+#bellMenu .bell-proj span { font-weight: 400; color: #8a96a6; font-size: 11px; margin-left: 4px; }
+#bellMenu .bell-actions { margin-top: 4px; display: flex; gap: 12px; }
+#bellMenu .bell-actions a { font-size: 12px; text-decoration: none; color: #e07b00; }
