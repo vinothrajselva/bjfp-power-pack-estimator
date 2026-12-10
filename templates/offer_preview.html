@@ -12,6 +12,15 @@
   <a href="{{ url_for('download_offer', pid=project.id) }}" class="btn btn-green" target="_blank">
     <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF Offer
   </a>
+  {% if is_admin %}
+  <button type="button" class="btn btn-outline-primary" id="odooSendBtn">
+    <i class="bi bi-send me-1"></i> {{ 'Update in Odoo' if project.odoo_sync else 'Send to Murali (Odoo)' }}
+  </button>
+  {% if project.odoo_sync %}
+  <a class="btn btn-link px-1" target="_blank" href="{{ odoo_base }}/odoo/sales/{{ project.odoo_sync.order_id }}">
+    In Odoo: {{ project.odoo_sync.order_name }} <i class="bi bi-box-arrow-up-right"></i></a>
+  {% endif %}
+  {% endif %}
   <a href="{{ url_for('index') }}" class="btn btn-orange ms-auto">
     <i class="bi bi-house me-1"></i> Dashboard
   </a>
@@ -85,4 +94,99 @@
     <p>Regards,<br><strong>Murali N</strong><br>+91-9019373473<br>Marketing2@bjfluidpower.in</p>
   </div>
 </div>
+
+{% if is_admin %}
+<div class="modal fade" id="odooModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header py-2">
+      <h6 class="modal-title"><i class="bi bi-send"></i> Send offer to Murali in Odoo</h6>
+      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    </div>
+    <div class="modal-body" id="odooBody"><div class="text-muted">Loading from Odoo…</div></div>
+    <div class="modal-footer py-2">
+      <span class="me-auto small text-muted">Creates/updates the lead, product and draft quotation in Odoo. Nothing is sent to the customer — Murali does that.</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="odooConfirm" disabled>Confirm &amp; send to Murali</button>
+    </div>
+  </div></div>
+</div>
+<script>
+window.addEventListener('DOMContentLoaded', function () {
+  const btn = document.getElementById('odooSendBtn');
+  if (!btn) return;
+  const body = document.getElementById('odooBody');
+  const confirmBtn = document.getElementById('odooConfirm');
+  const modal = new bootstrap.Modal(document.getElementById('odooModal'));
+  const url = '/api/project/{{ project.id }}/odoo-offer';
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const money = v => '₹' + Number(v).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const sel = (id, items, def, label, blank) => `
+    <label class="form-label small fw-semibold mb-1">${label}</label>
+    <select class="form-select form-select-sm" id="${id}">
+      ${blank ? `<option value="">${blank}</option>` : ''}
+      ${items.map(i => `<option value="${i.id}" ${String(i.id) === String(def) ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}
+    </select>`;
+
+  btn.addEventListener('click', async () => {
+    body.innerHTML = '<div class="text-muted">Loading from Odoo…</div>';
+    confirmBtn.disabled = true;
+    modal.show();
+    const r = await fetch(url); const d = await r.json().catch(() => ({error: 'Server error (' + r.status + ')'}));
+    if (!r.ok) { body.innerHTML = `<div class="alert alert-danger mb-0">${esc(d.error)}</div>`; return; }
+    const leads = [{id: 'new', name: '➕ Create new lead: ' + d.product_name}]
+      .concat(d.leads.map(l => ({id: l.id, name: `${l.name} — ${l.partner} [${l.stage}]`})));
+    body.innerHTML = `
+      ${d.order ? `<div class="alert alert-info py-2 small">Already in Odoo as <b>${esc(d.order.name)}</b> (${esc(d.order.state)}). Confirming will <b>update</b> it and replace the PDF.</div>` : ''}
+      <table class="table table-sm small mb-3">
+        <tr><th style="width:30%">Product</th><td>${esc(d.product_name)} ${d.product_exists ? '<span class="badge text-bg-secondary">exists in Odoo</span>' : '<span class="badge text-bg-success">will be created</span>'}</td></tr>
+        <tr><th>Qty × price</th><td>${d.qty} × ${money(d.unit_price)} = <b>${money(d.total)}</b> + GST</td></tr>
+      </table>
+      <div class="row g-2">
+        <div class="col-12">${sel('fLead', leads, d.lead_default, 'CRM lead / opportunity')}</div>
+        <div class="col-md-6">${sel('fContact', d.contacts, d.contact_default, 'Customer contact person')}
+          <div class="small text-danger mt-1" id="fWarn"></div></div>
+        <div class="col-md-6">${sel('fTerm', d.terms, d.term_default, 'Payment terms', '— Odoo default —')}</div>
+        <div class="col-md-4">${sel('fTax', d.taxes, d.tax_default, 'GST')}</div>
+        <div class="col-md-4"><label class="form-label small fw-semibold mb-1">HSN code</label>
+          <input class="form-control form-control-sm" id="fHsn" value="${esc(d.hsn_default)}"></div>
+        <div class="col-md-4">${sel('fTag', d.tags, d.tag_default, 'Lead / quote tag', '— none —')}</div>
+        <div class="col-12">${sel('fCateg', d.categories, d.categ_default, 'Product category (new product only)')}</div>
+      </div>
+      <details class="mt-3 small"><summary>Internal cost note Murali will see in the quotation chatter</summary>
+        <table class="table table-sm mt-2">${d.cost_rows.map(r => `<tr><td>${esc(r[0])}</td><td class="text-end">${esc(r[1])}</td></tr>`).join('')}</table>
+      </details>`;
+    const contactSel = document.getElementById('fContact'), leadSel = document.getElementById('fLead');
+    const warn = () => {
+      const c = d.contacts.find(x => String(x.id) === contactSel.value);
+      document.getElementById('fWarn').textContent = c && c.company_id !== d.company_id
+        ? 'Note: this is a different company from the customer on this project.' : '';
+    };
+    leadSel.addEventListener('change', () => {
+      const l = d.leads.find(x => String(x.id) === leadSel.value);
+      if (l && l.partner_id && d.contacts.some(x => x.id === l.partner_id)) contactSel.value = l.partner_id;
+      warn();
+    });
+    contactSel.addEventListener('change', warn);
+    warn();
+    confirmBtn.disabled = false;
+  });
+
+  confirmBtn.addEventListener('click', async () => {
+    const v = id => document.getElementById(id)?.value || '';
+    confirmBtn.disabled = true; confirmBtn.textContent = 'Sending…';
+    const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({lead_id: v('fLead'), contact_id: v('fContact'), term_id: v('fTerm'),
+                            tax_id: v('fTax'), hsn: v('fHsn').trim(), tag_id: v('fTag'), categ_id: v('fCateg')})});
+    const d = await r.json();
+    confirmBtn.textContent = 'Confirm & send to Murali';
+    if (!r.ok) { confirmBtn.disabled = false; body.insertAdjacentHTML('afterbegin', `<div class="alert alert-danger py-2">${esc(d.error)}</div>`); return; }
+    body.innerHTML = `<div class="alert alert-success mb-0">Quotation <b>${esc(d.order_name)}</b> ${esc(d.action)} in Odoo,
+      PDF attached, and Murali has a "Review &amp; send" to-do.<br>
+      ${d.order_url ? `<a href="${esc(d.order_url)}" target="_blank">Open quotation</a>` : ''}
+      ${d.lead_url ? ` · <a href="${esc(d.lead_url)}" target="_blank">Open lead</a>` : ''}</div>`;
+    setTimeout(() => location.reload(), 4000);
+  });
+});
+</script>
+{% endif %}
 {% endblock %}

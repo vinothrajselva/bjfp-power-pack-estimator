@@ -145,6 +145,7 @@ class Project(db.Model):
     bom_revision = db.Column(db.Integer, default=0)
     bom_history = db.Column(db.JSON, default=list)      # [{rev, saved_at, note, bom_items}]
     product_config = db.Column(db.JSON)   # finished product name parts {values, suggested}
+    odoo_sync = db.Column(db.JSON)   # {lead_id, order_id, order_name, product_id, sent_at} after "Send to Murali"
     cpp_config = db.Column(db.JSON)   # {"selections": {heading_id: option_id}, "model_code": str}
     cylinder_data = db.Column(db.JSON)      # list of cylinder dicts
     motor_data = db.Column(db.JSON)          # list of motor dicts

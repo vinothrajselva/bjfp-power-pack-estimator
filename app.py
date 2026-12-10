@@ -22,6 +22,7 @@ import cpp
 import auto_bom
 import assistant
 import alerts
+import odoo_offer
 from models import AiChat, AiNote, AiAlert
 from datetime import datetime
 
@@ -151,6 +152,10 @@ with app.app_context():
         db.session.commit()
     if "product_config" not in proj_cols:
         db.session.execute(text("ALTER TABLE project ADD COLUMN product_config TEXT"))
+        db.session.commit()
+    if "odoo_sync" not in proj_cols:
+        jtype = "JSON" if db.engine.dialect.name == "postgresql" else "TEXT"
+        db.session.execute(text(f"ALTER TABLE project ADD COLUMN odoo_sync {jtype}"))
         db.session.commit()
 
     # ── Seed: Compact Power Pack Pricing catalog (first run only) ──────────
@@ -1664,14 +1669,13 @@ def offer_preview(pid):
                            bom_items=project.bom_items or [],
                            cost=project.cost_data or {},
                            product_name=pname.product_name(project),
+                           odoo_base=_odoo_base_url(),
                            now=datetime.now().strftime("%d-%b-%Y"))
 
 
-@app.route("/project/<int:pid>/download-offer")
-def download_offer(pid):
-    project = Project.query.get_or_404(pid)
+def offer_pdf(project):
+    """(pdf_bytes, filename) for the project's offer — used by download and by Send to Murali."""
     cylinders_data = [calculate_cylinder(c) for c in (project.cylinder_data or [])]
-
     proj_dict = {
         "project_no": project.project_no,
         "customer_name": project.customer_name,
@@ -1689,10 +1693,94 @@ def download_offer(pid):
         offer=build_offer(project.pack_type, project.power_data, project.bom_items, project.cost_data),
     )
     filename = f"Offer_{project.project_no or project.id}_{project.customer_name or 'Customer'}.pdf"
+    return pdf_bytes, filename
+
+
+@app.route("/project/<int:pid>/download-offer")
+def download_offer(pid):
+    project = Project.query.get_or_404(pid)
+    pdf_bytes, filename = offer_pdf(project)
     resp = make_response(pdf_bytes)
     resp.headers["Content-Type"] = "application/pdf"
     resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return resp
+
+
+# ── Send to Murali: create/update the Odoo lead + quotation with the PDF ─────
+def _offer_figures(project):
+    cd = project.cost_data or {}
+    unit = round(float(cd.get("sale_price") or 0), 2)
+    qty = project.qty or 1
+    rows = [("BOM total (per pack)", f"₹{float(cd.get('bom_total') or 0):,.2f}"),
+            (f"Design {cd.get('design_pct', 0)}%", f"₹{float(cd.get('design_cost') or 0):,.2f}"),
+            (f"Assembly {cd.get('assembly_pct', 0)}%", f"₹{float(cd.get('assembly_cost') or 0):,.2f}"),
+            (f"Testing {cd.get('testing_pct', 0)}%", f"₹{float(cd.get('testing_cost') or 0):,.2f}"),
+            ("Subtotal", f"₹{float(cd.get('subtotal') or 0):,.2f}"),
+            ("Margin factor", f"{cd.get('margin_factor') or DEFAULT_MARGIN_FACTOR}"),
+            ("Sale price per pack", f"₹{unit:,.2f}"),
+            ("Qty", f"{qty}"),
+            ("Total (before GST)", f"₹{unit * qty:,.2f}")]
+    return unit, qty, {"bom_total": float(cd.get("bom_total") or 0), "rows": rows}
+
+
+def _odoo_base_url():
+    cfg = OdooSettings.query.filter_by(is_active=True).first()
+    return cfg.url.rstrip("/") if cfg else ""
+
+
+@app.route("/api/project/<int:pid>/odoo-offer")
+def api_odoo_offer_options(pid):
+    if not is_admin():
+        return jsonify(error="Unlock admin to send offers to Odoo."), 403
+    project = Project.query.get_or_404(pid)
+    unit, qty, summary = _offer_figures(project)
+    product = pname.product_name(project)
+    if unit <= 0:
+        return jsonify(error="Costing has no sale price yet — save the Costing page first."), 400
+    if not product:
+        return jsonify(error="No finished product name — set it on the Offer/Summary page first."), 400
+    client = get_odoo_client()
+    if client is None:
+        return jsonify(error="Odoo connection is not configured."), 400
+    try:
+        opts = odoo_offer.options(client, project, product, unit * qty)
+    except odoo_offer.OfferError as e:
+        return jsonify(error=str(e)), 400
+    except Exception as e:
+        app.logger.exception("odoo offer options failed")
+        return jsonify(error=f"Odoo error: {e}"), 502
+    return jsonify({**opts, "unit_price": unit, "total": round(unit * qty, 2), "cost_rows": summary["rows"]})
+
+
+@app.route("/api/project/<int:pid>/odoo-offer", methods=["POST"])
+def api_odoo_offer_send(pid):
+    if not is_admin():
+        return jsonify(error="Unlock admin to send offers to Odoo."), 403
+    project = Project.query.get_or_404(pid)
+    ch = request.get_json(force=True) or {}
+    if not ch.get("contact_id"):
+        return jsonify(error="Pick the customer contact person."), 400
+    unit, qty, summary = _offer_figures(project)
+    product = pname.product_name(project)
+    if unit <= 0 or not product:
+        return jsonify(error="Sale price or product name missing."), 400
+    client = get_odoo_client()
+    try:
+        pdf_bytes, filename = offer_pdf(project)
+        sync, action = odoo_offer.send(client, project, ch, pdf_bytes, filename, product, unit, summary)
+    except odoo_offer.OfferError as e:
+        return jsonify(error=str(e)), 400
+    except Exception as e:
+        app.logger.exception("odoo offer send failed")
+        alerts.system_alert(f"odoo_offer:{pid}", f"Send to Murali failed for {project.project_no}: {e}")
+        db.session.commit()
+        return jsonify(error=f"Odoo error: {e}"), 502
+    project.odoo_sync = sync
+    db.session.commit()
+    base = _odoo_base_url()
+    return jsonify(ok=True, action=action, order_name=sync["order_name"],
+                   order_url=f"{base}/odoo/sales/{sync['order_id']}" if base else "",
+                   lead_url=f"{base}/odoo/crm/{sync['lead_id']}" if base else "")
 
 
 # ────────────────────────────────────────────────────────────────────────────
