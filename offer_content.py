@@ -61,6 +61,7 @@ _GROUPS = [
                                                          "flow control", "pressure reducing",
                                                          "counterbalance", "pilot operated check",
                                                          "dcv", "release valve"))),
+    ("Flow Divider", lambda n: "flow divider" in n),
     ("Check Valve", lambda n: "check valve" in n and "pilot operated" not in n),
     ("Return Line Filter", lambda n: "filter" in n and not any(w in n for w in ("breather", "element",
                                                                                   "without filter"))),
@@ -86,6 +87,19 @@ def construction(bom_items):
             names.append(f"{d} × {_fmt(q)}" if q > 1 else d)
         if names:
             out.append((label, list(dict.fromkeys(names))))
+    # ★ Key items that fit no group above get their own row, labelled by the
+    # product's category word ("Accumulator-4L-…" → "Accumulator").
+    extra = {}
+    for i, b in enumerate(bom_items or []):
+        n = (b.get("name") or "").strip()
+        if i in used or not n or not b.get("is_key"):
+            continue
+        label = n.split("-", 1)[0].strip() or "Other"
+        label = label[0].upper() + label[1:]
+        q = float(b.get("qty") or 1)
+        extra.setdefault(label, []).append(f"{n} × {_fmt(q)}" if q > 1 else n)
+    for label, names in extra.items():
+        out.append((label, list(dict.fromkeys(names))))
     return out
 
 
