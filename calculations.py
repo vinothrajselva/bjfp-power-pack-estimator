@@ -131,27 +131,33 @@ def calculate_cylinder(cyl):
     load = float(cyl.get("load_kg", 0) or 0)
     angle = float(cyl.get("angle_deg", 90) or 90)
 
+    qty = max(qty, 1)
     he_area = calc_he_area(bore)
     re_area = calc_re_area(bore, rod)
     vel_fwd = calc_velocity(stroke, t_fwd)
     vel_rev = calc_velocity(stroke, t_rev)
-    flow_he = calc_flow(he_area, vel_fwd)
-    flow_re = calc_flow(re_area, vel_rev)
+    # Qty identical cylinders on one row move together: flows and oil volumes
+    # are for all of them, and the load is the TOTAL load shared between them.
+    flow_he = round(calc_flow(he_area, vel_fwd) * qty, 3)
+    flow_re = round(calc_flow(re_area, vel_rev) * qty, 3)
     area_ratio = calc_area_ratio(he_area, re_area)
-    swept_vol = calc_swept_volume(he_area, stroke)
-    return_cap = calc_return_capacity(re_area, stroke)
-    p_he = calc_pressure_he(load, angle, he_area)
-    p_re = calc_pressure_re(load, angle, re_area)
+    swept_vol = round(calc_swept_volume(he_area, stroke) * qty, 3)
+    return_cap = round(calc_return_capacity(re_area, stroke) * qty, 3)
+    load_each = load / qty
+    p_he = calc_pressure_he(load_each, angle, he_area)
+    p_re = calc_pressure_re(load_each, angle, re_area)
     max_flow = max(flow_he, flow_re)
     valve_size = valve_size_for_flow(max_flow)
 
     # return flow during extend: oil comes back from RE
-    return_flow_re = calc_flow(re_area, vel_fwd)
+    return_flow_re = round(calc_flow(re_area, vel_fwd) * qty, 3)
     # return flow during retract: oil comes back from HE
-    return_flow_he = calc_flow(he_area, vel_rev)
+    return_flow_he = round(calc_flow(he_area, vel_rev) * qty, 3)
 
     return {
         **cyl,
+        "qty": qty,
+        "load_each": round(load_each, 2),
         "he_area": he_area,
         "re_area": re_area,
         "vel_fwd": vel_fwd,
@@ -169,16 +175,45 @@ def calculate_cylinder(cyl):
     }
 
 
+def cylinder_steps(cylinders):
+    """Group cylinders by their operation step. Cylinders sharing a step move
+    together, so their flows add up (extend and retract totals taken
+    separately; the larger one counts). Steps run one after another, so the
+    pump is sized for the busiest step. A cylinder with no step saved (older
+    projects) gets its own step, in row order — the old 'max of all' rule."""
+    groups = {}
+    order = []
+    for pos, c in enumerate(cylinders):
+        try:
+            step = int(c.get("step") or 0)
+        except (TypeError, ValueError):
+            step = 0
+        if step <= 0:
+            step = pos + 1
+        if step not in groups:
+            groups[step] = {"step": step, "names": [], "flow_fwd": 0.0, "flow_rev": 0.0}
+            order.append(step)
+        g = groups[step]
+        g["names"].append(c.get("name") or f"CYL {pos + 1}")
+        g["flow_fwd"] += float(c.get("flow_he", 0) or 0)
+        g["flow_rev"] += float(c.get("flow_re", 0) or 0)
+    out = []
+    for step in sorted(order):
+        g = groups[step]
+        g["flow_fwd"] = round(g["flow_fwd"], 2)
+        g["flow_rev"] = round(g["flow_rev"], 2)
+        g["flow"] = max(g["flow_fwd"], g["flow_rev"])
+        out.append(g)
+    return out
+
+
 def calculate_power_summary(cylinders, motors, efficiency=0.75):
     """Derive system-level power requirements."""
-    # Max flow = max single cylinder flow (assume cylinders don't run simultaneously
-    # in compact packs; if they do, sum them)
-    all_flows = []
+    steps = cylinder_steps(cylinders)
+    all_flows = [s["flow"] for s in steps]
     max_pressure_kgcm2 = 0.0
     for c in cylinders:
-        all_flows.append(c.get("flow_he", 0))
-        all_flows.append(c.get("flow_re", 0))
-        max_pressure_kgcm2 = max(max_pressure_kgcm2, c.get("p_he", 0), c.get("p_re", 0))
+        max_pressure_kgcm2 = max(max_pressure_kgcm2, c.get("p_he", 0) or 0, c.get("p_re", 0) or 0)
 
     for m in motors:
         all_flows.append(m.get("flow_lpm", 0))
@@ -201,6 +236,7 @@ def calculate_power_summary(cylinders, motors, efficiency=0.75):
         "installed_hp": installed_hp,
         "std_motor_kw": std_motor_kw,
         "std_motor_hp": kw_to_hp(std_motor_kw),
+        "cyl_steps": steps,
     }
 
 

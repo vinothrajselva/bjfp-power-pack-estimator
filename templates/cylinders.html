@@ -23,6 +23,7 @@
           <th>Time Rev<br><small>(Sec)</small></th>
           <th>Load<br><small>(Kg)</small></th>
           <th>Angle<br><small>(Deg)</small></th>
+          <th title="Cylinders with the same step move at the same time">Step<br><small>(Seq.)</small></th>
         </tr>
       </thead>
       <tbody>
@@ -38,10 +39,16 @@
           <td><input type="number" name="time_rev_{{ i }}" data-row="{{ i }}" data-field="time_rev" value="{{ c.time_rev|default('') }}" step="0.1" placeholder="—"></td>
           <td><input type="number" name="load_{{ i }}" data-row="{{ i }}" data-field="load_kg" value="{{ c.load_kg|default('') }}" step="1" placeholder="—"></td>
           <td><input type="number" name="angle_{{ i }}" data-row="{{ i }}" data-field="angle_deg" value="{{ c.angle_deg|default(90) }}" step="1" min="1" max="90"></td>
+          <td><input type="number" name="step_{{ i }}" data-row="{{ i }}" data-field="step" value="{{ c.step or (i + 1) }}" step="1" min="1" max="4"></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
+    <div class="px-3 py-2 small text-muted border-top">
+      <b>Qty</b> = identical cylinders on this row moving together; <b>Load</b> = total load shared by all of them.
+      <b>Step</b> = operation sequence: cylinders with the <i>same</i> step move at the same time (their flows add up);
+      different steps run one after another (the largest step flow is taken).
     </div>
   </div>
 </div>
@@ -84,6 +91,19 @@
   </div>
 </div>
 
+<div class="card mb-3">
+  <div class="card-header-green"><i class="bi bi-diagram-3 me-2"></i>Pump Flow by Operation Step</div>
+  <div class="card-body p-0">
+    <table class="table calc-table mb-0">
+      <thead><tr><th style="width:90px">Step</th><th>Cylinders moving together</th>
+        <th>Extend Flow<br><small>(lpm)</small></th><th>Retract Flow<br><small>(lpm)</small></th><th>Step Flow<br><small>(lpm)</small></th></tr></thead>
+      <tbody id="stepBody"></tbody>
+      <tfoot><tr><td class="row-label" colspan="4" style="text-align:right">Required pump flow (largest step)</td>
+        <td class="derived fw-bold" id="reqFlow">0.00</td></tr></tfoot>
+    </table>
+  </div>
+</div>
+
 <div class="text-end">
   <a href="{{ url_for('order_type', pid=project.id) }}" class="btn btn-outline-secondary me-2">
     <i class="bi bi-arrow-left me-1"></i> Back
@@ -116,19 +136,21 @@ function calcRow(i) {
   const tRev = parseFloat(document.querySelector(`[name=time_rev_${i}]`)?.value) || 0;
   const load = parseFloat(document.querySelector(`[name=load_${i}]`)?.value) || 0;
   const angle = parseFloat(document.querySelector(`[name=angle_${i}]`)?.value) || 90;
+  const qty = Math.max(parseInt(document.querySelector(`[name=qty_${i}]`)?.value) || 1, 1);
+  const loadEach = load / qty;   // load is the total, shared by the qty cylinders
 
   const heArea = bore > 0 ? PI * bore * bore / 4 : 0;
   const reArea = bore > 0 ? PI * (bore*bore - rod*rod) / 4 : 0;
   const velFwd = tFwd > 0 ? stroke / tFwd * 60 : 0;
   const velRev = tRev > 0 ? stroke / tRev * 60 : 0;
-  const flowHE = heArea * velFwd / 1000;
-  const flowRE = reArea * velRev / 1000;
+  const flowHE = heArea * velFwd / 1000 * qty;
+  const flowRE = reArea * velRev / 1000 * qty;
   const areaRatio = reArea > 0 ? heArea / reArea : 0;
-  const sweptVol = heArea * stroke / 1000;
-  const retCap = reArea * stroke / 1000;
+  const sweptVol = heArea * stroke / 1000 * qty;
+  const retCap = reArea * stroke / 1000 * qty;
   const sinA = Math.sin(angle * Math.PI / 180);
-  const pHE = (sinA > 0 && heArea > 0 && load > 0) ? load / (heArea * sinA) : 0;
-  const pRE = (sinA > 0 && reArea > 0 && load > 0) ? load / (reArea * sinA) : 0;
+  const pHE = (sinA > 0 && heArea > 0 && load > 0) ? loadEach / (heArea * sinA) : 0;
+  const pRE = (sinA > 0 && reArea > 0 && load > 0) ? loadEach / (reArea * sinA) : 0;
   const maxFlow = Math.max(flowHE, flowRE);
 
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
@@ -144,14 +166,44 @@ function calcRow(i) {
   set(`valve_${i}`, valveSize(maxFlow));
   set(`swept_${i}`, sweptVol.toFixed(2));
   set(`retcap_${i}`, retCap.toFixed(2));
+  ROWS[i] = {flowHE, flowRE, active: bore > 0,
+             step: Math.max(parseInt(document.querySelector(`[name=step_${i}]`)?.value) || (i + 1), 1)};
+}
+
+const NAMES = {{ cyl_names|tojson }};
+const ROWS = [];
+function calcSteps() {
+  const g = {};
+  ROWS.forEach((r, i) => {
+    if (!r || !r.active) return;
+    const s = g[r.step] || (g[r.step] = {names: [], fwd: 0, rev: 0});
+    s.names.push(NAMES[i]); s.fwd += r.flowHE; s.rev += r.flowRE;
+  });
+  const keys = Object.keys(g).map(Number).sort((a, b) => a - b);
+  let max = 0, html = '';
+  keys.forEach(k => {
+    const s = g[k], f = Math.max(s.fwd, s.rev);
+    if (f > max) max = f;
+    html += `<tr data-step="${k}"><td class="row-label">Step ${k}</td><td>${s.names.join(' + ')}</td>` +
+            `<td class="derived">${s.fwd.toFixed(2)}</td><td class="derived">${s.rev.toFixed(2)}</td>` +
+            `<td class="derived">${f.toFixed(2)}</td></tr>`;
+  });
+  document.getElementById('stepBody').innerHTML = html ||
+    '<tr><td colspan="5" class="text-muted">Enter a bore size to see the flow per step.</td></tr>';
+  document.getElementById('reqFlow').textContent = max.toFixed(2);
+  document.querySelectorAll('#stepBody tr[data-step]').forEach(tr => {
+    const cells = tr.querySelectorAll('td');
+    if (max > 0 && parseFloat(cells[4].textContent) === parseFloat(max.toFixed(2))) tr.style.fontWeight = '600';
+  });
 }
 
 // Wire up all inputs
 document.querySelectorAll('#cylForm input[data-row]').forEach(inp => {
-  inp.addEventListener('input', () => calcRow(parseInt(inp.dataset.row)));
+  inp.addEventListener('input', () => { calcRow(parseInt(inp.dataset.row)); calcSteps(); });
 });
 
 // Initial calculation on page load
 for (let i = 0; i < 4; i++) calcRow(i);
+calcSteps();
 </script>
 {% endblock %}

@@ -67,7 +67,7 @@ def save_power_data(project, form):
         std_hp  = kw_to_hp(std_kw)
     else:
         # Fallback: derive from cylinders
-        cyls = project.cylinder_data or []
+        cyls = [calculate_cylinder(c) for c in (project.cylinder_data or [])]
         base = calculate_power_summary(cyls, motor_list, efficiency)
         theo_kw = base["theoretical_kw"]
         inst_kw = base["installed_kw"]
@@ -76,7 +76,7 @@ def save_power_data(project, form):
         std_hp  = base["std_motor_hp"]
 
     # Cylinder-derived max values (for reference)
-    cyls = project.cylinder_data or []
+    cyls = [calculate_cylinder(c) for c in (project.cylinder_data or [])]
     cyl_summary = calculate_power_summary(cyls, motor_list, efficiency)
 
     # Preserve chat-sourced prefill keys (e.g. required_flow_lpm) if present

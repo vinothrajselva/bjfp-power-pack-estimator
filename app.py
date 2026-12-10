@@ -920,18 +920,30 @@ def cylinders(pid):
                 "time_rev": float(request.form.get(f"time_rev_{i}", 0) or 0),
                 "load_kg": float(request.form.get(f"load_{i}", 0) or 0),
                 "angle_deg": float(request.form.get(f"angle_{i}", 90) or 90),
+                "step": max(int(float(request.form.get(f"step_{i}", i + 1) or i + 1)), 1),
             })
         save_cylinder_data(project, cyls)
         if is_autosave():
             return autosaved()
         return redirect(url_for("hyd_motors", pid=pid))
 
-    cylinders_data = project.cylinder_data or []
-    # Pad to 4 rows
-    while len(cylinders_data) < 4:
-        cylinders_data.append({})
+    saved = [calculate_cylinder(c) for c in (project.cylinder_data or [])]
+    # Put each saved cylinder back on its own row (CYL C stays on row C even
+    # when row B is empty); unnamed legacy rows fill the remaining slots.
+    rows = [None] * len(CYL_NAMES)
+    leftovers = []
+    for c in saved:
+        n = c.get("name")
+        if n in CYL_NAMES and rows[CYL_NAMES.index(n)] is None:
+            rows[CYL_NAMES.index(n)] = c
+        else:
+            leftovers.append(c)
+    for i in range(len(rows)):
+        if rows[i] is None:
+            rows[i] = leftovers.pop(0) if leftovers else {}
+    steps = calculate_power_summary(saved, [], 0.75)["cyl_steps"] if saved else []
     return render_template("cylinders.html", project=project,
-                           cylinders=cylinders_data, cyl_names=CYL_NAMES)
+                           cylinders=rows, cyl_names=CYL_NAMES, steps=steps)
 
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -992,7 +1004,7 @@ def power_calc(pid):
     power = project.power_data or {}
 
     # Cylinder-derived suggestions for the page
-    cyls = project.cylinder_data or []
+    cyls = [calculate_cylinder(c) for c in (project.cylinder_data or [])]
     cyl_summary = calculate_power_summary(cyls, motors_data, 0.75) if cyls else {}
 
     return render_template("power_calc.html", project=project,
