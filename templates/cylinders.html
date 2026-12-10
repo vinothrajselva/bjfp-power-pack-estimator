@@ -16,9 +16,9 @@
         <tr>
           <th style="width:90px">Cylinder Name</th>
           <th>Qty<br><small>(Nos)</small></th>
-          <th>Bore Dia<br><small>(cm)</small></th>
-          <th>Rod Dia<br><small>(cm)</small></th>
-          <th>Stroke<br><small>(cm)</small></th>
+          <th>Bore Dia<br><small>(mm)</small></th>
+          <th>Rod Dia<br><small>(mm)</small></th>
+          <th>Stroke<br><small>(mm)</small></th>
           <th>Time Fwd<br><small>(Sec)</small></th>
           <th>Time Rev<br><small>(Sec)</small></th>
           <th>Load<br><small>(Kg)</small></th>
@@ -27,14 +27,15 @@
         </tr>
       </thead>
       <tbody>
+        {% macro mm(v) %}{% if v %}{{ '%g'|format((v * 10)|round(2)) }}{% endif %}{% endmacro %}
         {% for i in range(4) %}
         {% set c = cylinders[i] if i < cylinders|length else {} %}
         <tr>
           <td class="row-label">{{ cyl_names[i] }}</td>
           <td><input type="number" name="qty_{{ i }}" data-row="{{ i }}" data-field="qty" value="{{ c.qty|default(1) }}" min="1" step="1"></td>
-          <td><input type="number" name="bore_{{ i }}" data-row="{{ i }}" data-field="bore_dia" value="{{ c.bore_dia|default('') }}" step="0.01" placeholder="—"></td>
-          <td><input type="number" name="rod_{{ i }}" data-row="{{ i }}" data-field="rod_dia" value="{{ c.rod_dia|default('') }}" step="0.01" placeholder="—"></td>
-          <td><input type="number" name="stroke_{{ i }}" data-row="{{ i }}" data-field="stroke" value="{{ c.stroke|default('') }}" step="0.1" placeholder="—"></td>
+          <td><input type="number" name="bore_{{ i }}" data-row="{{ i }}" data-field="bore_dia" value="{{ mm(c.bore_dia) }}" step="any" placeholder="—"></td>
+          <td><input type="number" name="rod_{{ i }}" data-row="{{ i }}" data-field="rod_dia" value="{{ mm(c.rod_dia) }}" step="any" placeholder="—"></td>
+          <td><input type="number" name="stroke_{{ i }}" data-row="{{ i }}" data-field="stroke" value="{{ mm(c.stroke) }}" step="any" placeholder="—"></td>
           <td><input type="number" name="time_fwd_{{ i }}" data-row="{{ i }}" data-field="time_fwd" value="{{ c.time_fwd|default('') }}" step="0.1" placeholder="—"></td>
           <td><input type="number" name="time_rev_{{ i }}" data-row="{{ i }}" data-field="time_rev" value="{{ c.time_rev|default('') }}" step="0.1" placeholder="—"></td>
           <td><input type="number" name="load_{{ i }}" data-row="{{ i }}" data-field="load_kg" value="{{ c.load_kg|default('') }}" step="1" placeholder="—"></td>
@@ -129,9 +130,10 @@ function valveSize(flow) {
 }
 
 function calcRow(i) {
-  const bore = parseFloat(document.querySelector(`[name=bore_${i}]`)?.value) || 0;
-  const rod  = parseFloat(document.querySelector(`[name=rod_${i}]`)?.value) || 0;
-  const stroke = parseFloat(document.querySelector(`[name=stroke_${i}]`)?.value) || 0;
+  // inputs are in mm; the formulas below work in cm
+  const bore = (parseFloat(document.querySelector(`[name=bore_${i}]`)?.value) || 0) / 10;
+  const rod  = (parseFloat(document.querySelector(`[name=rod_${i}]`)?.value) || 0) / 10;
+  const stroke = (parseFloat(document.querySelector(`[name=stroke_${i}]`)?.value) || 0) / 10;
   const tFwd = parseFloat(document.querySelector(`[name=time_fwd_${i}]`)?.value) || 0;
   const tRev = parseFloat(document.querySelector(`[name=time_rev_${i}]`)?.value) || 0;
   const load = parseFloat(document.querySelector(`[name=load_${i}]`)?.value) || 0;

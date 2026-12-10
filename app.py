@@ -912,9 +912,10 @@ def cylinders(pid):
                 continue
             cyls.append({
                 "name": name,
-                "bore_dia": float(bore or 0),
-                "rod_dia": float(request.form.get(f"rod_{i}", 0) or 0),
-                "stroke": float(request.form.get(f"stroke_{i}", 0) or 0),
+                # The page takes mm; cylinder data is stored in cm.
+                "bore_dia": float(bore or 0) / 10,
+                "rod_dia": float(request.form.get(f"rod_{i}", 0) or 0) / 10,
+                "stroke": float(request.form.get(f"stroke_{i}", 0) or 0) / 10,
                 "qty": int(request.form.get(f"qty_{i}", 1) or 1),
                 "time_fwd": float(request.form.get(f"time_fwd_{i}", 0) or 0),
                 "time_rev": float(request.form.get(f"time_rev_{i}", 0) or 0),
