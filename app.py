@@ -20,6 +20,8 @@ from services import (save_cylinder_data, save_hyd_motors, save_power_data,
 import chat_flow
 import cpp
 import auto_bom
+import assistant
+from models import AiChat, AiNote
 from datetime import datetime
 
 def database_url():
@@ -34,6 +36,20 @@ def database_url():
 
 
 ON_CLOUD = bool(os.environ.get("K_SERVICE"))          # set by Cloud Run
+
+def _load_local_ai_env():
+    """Local runs: take the AI key from .env (Cloud Run sets it as an env var).
+    Only AI settings are read — DATABASE_URL in .env must not switch local to Neon."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(path):
+        return
+    for line in open(path, encoding="utf-8-sig"):
+        k, _, v = line.strip().partition("=")
+        if k in ("ANTHROPIC_API_KEY", "AI_DAILY_LIMIT_USD") and v and not os.environ.get(k):
+            os.environ[k] = v.strip().strip('"').strip("'")
+
+
+_load_local_ai_env()
 ADMIN_PASSPHRASE = os.environ.get("ADMIN_PASSPHRASE", "").strip()
 EMBED_ORIGINS = os.environ.get(
     "EMBED_ORIGIN", "https://hydrakart.in https://www.hydrakart.in https://*.odoo.com").strip()
@@ -1683,6 +1699,89 @@ def api_calc_cylinder():
     data = request.get_json(force=True)
     result = calculate_cylinder(data)
     return jsonify(result)
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# AI assistant (admin only — it can read Odoo and spends API credit)
+# ────────────────────────────────────────────────────────────────────────────
+
+def _ai_guard():
+    if not is_admin():
+        return jsonify(error="Unlock admin (sidebar → Admin login) to use the assistant."), 403
+    return None
+
+
+def _ai_chat_for(pid, chat_id=None):
+    if chat_id:
+        return db.session.get(AiChat, int(chat_id))
+    q = AiChat.query.filter_by(project_id=pid) if pid else AiChat.query.filter(AiChat.project_id.is_(None))
+    return q.order_by(AiChat.updated_at.desc()).first()
+
+
+@app.route("/api/ai/chat")
+def ai_chat_get():
+    g = _ai_guard()
+    if g:
+        return g
+    pid = request.args.get("pid", type=int)
+    chat = _ai_chat_for(pid)
+    return jsonify(configured=assistant.is_configured(),
+                   chat_id=chat.id if chat else None,
+                   turns=assistant.transcript(chat) if chat else [],
+                   cost_inr=round((chat.cost_usd or 0) * assistant.USD_TO_INR, 2) if chat else 0,
+                   today_inr=round(assistant.spent_today() * assistant.USD_TO_INR, 2))
+
+
+@app.route("/api/ai/chat", methods=["POST"])
+def ai_chat_send():
+    g = _ai_guard()
+    if g:
+        return g
+    data = request.get_json(force=True) or {}
+    text = (data.get("text") or "").strip()[:4000]
+    if not text:
+        return jsonify(error="Empty message."), 400
+    pid = data.get("pid") or None
+    if pid and not db.session.get(Project, int(pid)):
+        pid = None
+    chat = _ai_chat_for(pid, data.get("chat_id")) if not data.get("new") else None
+    if chat is None:
+        chat = AiChat(project_id=pid, messages=[], cost_usd=0)
+        db.session.add(chat)
+        db.session.commit()
+    try:
+        reply, tools = assistant.send(chat, text, data.get("page") or "", get_odoo_client)
+    except Exception as e:
+        db.session.rollback()
+        app.logger.exception("AI assistant failed")
+        return jsonify(error=f"Assistant error: {e}"), 502
+    return jsonify(chat_id=chat.id, reply=reply, tools=tools,
+                   cost_inr=round((chat.cost_usd or 0) * assistant.USD_TO_INR, 2),
+                   today_inr=round(assistant.spent_today() * assistant.USD_TO_INR, 2))
+
+
+@app.route("/ai-notes", methods=["GET", "POST"])
+def ai_notes():
+    if not is_admin():
+        return redirect(url_for("admin_login", next=request.path))
+    if request.method == "POST":
+        nid = request.form.get("id", type=int)
+        n = db.session.get(AiNote, nid) if nid else None
+        action = request.form.get("action")
+        if action == "add" and request.form.get("note", "").strip():
+            db.session.add(AiNote(note=request.form["note"].strip()[:1000]))
+        elif n and action == "delete":
+            db.session.delete(n)
+        elif n and action == "save":
+            n.note = request.form.get("note", n.note).strip()[:1000]
+            n.active = bool(request.form.get("active"))
+        db.session.commit()
+        return redirect(url_for("ai_notes"))
+    notes = AiNote.query.order_by(AiNote.id.desc()).all()
+    return render_template("ai_notes.html", notes=notes,
+                           today_inr=round(assistant.spent_today() * assistant.USD_TO_INR, 2),
+                           limit_inr=round(assistant.DAILY_LIMIT_USD * assistant.USD_TO_INR, 2),
+                           configured=assistant.is_configured())
 
 
 if __name__ == "__main__":

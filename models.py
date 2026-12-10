@@ -155,3 +155,33 @@ class Project(db.Model):
     status = db.Column(db.String(50), default="draft")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AiChat(db.Model):
+    """AI assistant conversation. messages = API-format turns, append-only."""
+    __tablename__ = "ai_chat"
+    id = db.Column(db.Integer, primary_key=True)
+    project_id = db.Column(db.Integer, index=True)   # no FK: chats outlive deleted projects
+    title = db.Column(db.String(200))
+    messages = db.Column(db.JSON, default=list)
+    cost_usd = db.Column(db.Float, default=0.0)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now)
+
+
+class AiNote(db.Model):
+    """Things the user asked the assistant to remember (its 'learning notebook')."""
+    __tablename__ = "ai_note"
+    id = db.Column(db.Integer, primary_key=True)
+    note = db.Column(db.Text, nullable=False)
+    project_id = db.Column(db.Integer)
+    active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+
+class AiUsageDay(db.Model):
+    """Daily AI spend, for the daily limit."""
+    __tablename__ = "ai_usage_day"
+    day = db.Column(db.String(10), primary_key=True)   # YYYY-MM-DD
+    cost_usd = db.Column(db.Float, default=0.0)
+    requests = db.Column(db.Integer, default=0)

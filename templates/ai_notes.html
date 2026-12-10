@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block page_title %}Assistant Notebook{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-journal-bookmark"></i> What the assistant has learned</div>
+      <div class="card-body">
+        <p class="text-muted small mb-3">
+          The assistant reads every active note before answering. It adds a note when you tell it to
+          remember something ("always…", "remember that…"). Edit or switch off anything that is wrong.
+        </p>
+        <form method="post" class="d-flex gap-2 mb-3">
+          <input type="hidden" name="action" value="add">
+          <input name="note" class="form-control form-control-sm" placeholder="Add a rule, e.g. Always add 10% flow margin on BJ gear pumps">
+          <button class="btn btn-orange btn-sm text-nowrap"><i class="bi bi-plus"></i> Add</button>
+        </form>
+        {% for n in notes %}
+        <form method="post" class="d-flex gap-2 align-items-start mb-2">
+          <input type="hidden" name="id" value="{{ n.id }}">
+          <textarea name="note" rows="2" class="form-control form-control-sm">{{ n.note }}</textarea>
+          <div class="form-check mt-1" title="Active">
+            <input class="form-check-input" type="checkbox" name="active" value="1" {% if n.active %}checked{% endif %}>
+          </div>
+          <button name="action" value="save" class="btn btn-sm btn-outline-success" title="Save"><i class="bi bi-check"></i></button>
+          <button name="action" value="delete" class="btn btn-sm btn-outline-danger" title="Delete"
+                  onclick="return confirm('Delete this note?')"><i class="bi bi-trash"></i></button>
+        </form>
+        <div class="text-muted mb-3" style="font-size:11px; margin-top:-4px">
+          {{ n.created_at.strftime('%d-%b-%Y %H:%M') if n.created_at }}{% if n.project_id %} · from project {{ n.project_id }}{% endif %}
+        </div>
+        {% else %}
+        <p class="text-muted">No notes yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-currency-rupee"></i> AI usage</div>
+      <div class="card-body small">
+        <div>Status: {% if configured %}<span class="text-success">connected</span>{% else %}<span class="text-danger">AI key not set</span>{% endif %}</div>
+        <div>Model: Claude Haiku 5.5</div>
+        <div>Spent today: ≈ ₹{{ today_inr }}</div>
+        <div>Daily limit: ≈ ₹{{ limit_inr }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+#aiFab {
+  position: fixed; right: 22px; bottom: 22px; z-index: 1050;
+  width: 52px; height: 52px; border-radius: 50%; border: none;
+  background: #e07b00; color: #fff; font-size: 22px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.25);
+}
+#aiFab:hover { background: #c06a00; }
+#aiPanel {
+  position: fixed; right: 22px; bottom: 86px; z-index: 1050;
+  width: 430px; max-width: calc(100vw - 30px); height: 72vh; max-height: 680px;
+  background: #fff; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 10px 36px rgba(0,0,0,.28);
+  display: flex; flex-direction: column; font-size: 13.5px;
+}
+#aiPanel.d-none { display: none !important; }
+#aiPanel .ai-head {
+  background: #1a2332; color: #fff; padding: 10px 14px;
+  display: flex; align-items: center; gap: 6px;
+}
+#aiPanel .ai-head .bi-stars { color: #ffb74d; }
+#aiPanel .ai-scope { font-size: 11px; color: #9fb0c4; margin-left: 4px; }
+#aiPanel .ai-body { flex: 1; overflow-y: auto; padding: 12px; background: #f6f8fb; }
+#aiPanel .ai-msg { margin-bottom: 10px; padding: 8px 11px; border-radius: 10px; line-height: 1.45; word-wrap: break-word; }
+#aiPanel .ai-msg.user { background: #e07b00; color: #fff; margin-left: 40px; white-space: pre-wrap; }
+#aiPanel .ai-msg.assistant { background: #fff; border: 1px solid #e3e8ef; margin-right: 18px; }
+#aiPanel .ai-msg.error { background: #fdecea; border: 1px solid #f5c2c7; color: #842029; }
+#aiPanel .ai-msg p { margin: 0 0 6px; }
+#aiPanel .ai-msg p:last-child { margin-bottom: 0; }
+#aiPanel .ai-msg ul, #aiPanel .ai-msg ol { padding-left: 18px; margin: 4px 0 6px; }
+#aiPanel .ai-msg table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+#aiPanel .ai-msg th, #aiPanel .ai-msg td { border: 1px solid #dde3ea; padding: 3px 6px; }
+#aiPanel .ai-msg th { background: #f0f3f7; }
+#aiPanel .ai-msg code { background: #f0f3f7; padding: 0 3px; border-radius: 3px; }
+#aiPanel .ai-msg h1, #aiPanel .ai-msg h2, #aiPanel .ai-msg h3, #aiPanel .ai-msg h4 { font-size: 14px; font-weight: 700; margin: 8px 0 4px; }
+#aiPanel .ai-tools { font-size: 11px; color: #8a96a6; margin-top: 4px; }
+#aiPanel .ai-chips { padding: 6px 10px 0; display: flex; flex-wrap: wrap; gap: 5px; background: #fff; border-top: 1px solid #e3e8ef; }
+#aiPanel .ai-chips .btn { font-size: 11.5px; padding: 2px 8px; border-radius: 12px; }
+#aiPanel .ai-input { display: flex; gap: 6px; padding: 8px 10px; background: #fff; }
+#aiPanel .ai-input textarea { resize: none; font-size: 13px; }
+#aiPanel .ai-foot { font-size: 10.5px; color: #8a96a6; padding: 0 12px 6px; background: #fff; }
+#aiPanel .ai-typing { color: #8a96a6; font-style: italic; }
