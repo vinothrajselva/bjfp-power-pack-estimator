@@ -7,7 +7,7 @@ from database import db
 from models import (OdooSettings, OdooProductCache, Project, BomDependencyRule,
                     ChatSession, ChatMessage, ChatNode, CppHeading, CppOption)
 import product_name as pname
-from offer_content import build_offer, DEFAULT_MARGIN_FACTOR, DEFAULT_DELIVERY
+from offer_content import build_offer, offer_note, DEFAULT_MARGIN_FACTOR, DEFAULT_DELIVERY
 from bom_rules import active_rules_for, PACK_TYPES, COMPACT_MAX_FLOW_LPM, flow_range_text
 from calculations import (calculate_cylinder, calculate_power_summary, kgcm2_to_bar,
                             extract_pump_cc, calc_pump_flow, kw_to_hp,
@@ -222,6 +222,11 @@ def security_headers(resp):
 @app.context_processor
 def inject_admin():
     return {"admin_required": bool(ADMIN_PASSPHRASE), "is_admin": is_admin()}
+
+
+@app.context_processor
+def inject_offer_note():
+    return {"offer_note": offer_note}
 
 
 @app.context_processor
@@ -1673,6 +1678,7 @@ def download_offer(pid):
         "ref_no": project.ref_no,
         "qty": project.qty,
         "product_name": pname.product_name(project),
+        "offer_notes": project.offer_notes,
     }
     pdf_bytes = generate_offer_pdf(
         proj_dict,

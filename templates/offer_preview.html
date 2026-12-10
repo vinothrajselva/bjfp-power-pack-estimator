@@ -52,10 +52,6 @@
     <p>Dear Sir,</p>
     <p>Thank you very much for your valuable enquiry. Please find below our best offer for your reference.</p>
 
-    {% if project.offer_notes %}
-    <p>{{ project.offer_notes }}</p>
-    {% endif %}
-
     <!-- Technical Parameters -->
     <h6 class="fw-bold mt-3 mb-2">Technical Parameters</h6>
     <table class="table table-sm table-bordered mb-3">
@@ -83,7 +79,7 @@
     </table>
     {% endif %}
 
-    <p><strong>Note:</strong> Hydraulic Oil, Electrical control panel, Pipes &amp; Fittings are not in our scope.</p>
+    <p style="white-space:pre-line"><strong>Note:</strong> {{ offer_note(project.offer_notes) }}</p>
 
     <p>We believe our offer will be satisfactory to you and we look forward to receiving your valuable Purchase Order.</p>
     <p>Regards,<br><strong>Murali N</strong><br>+91-9019373473<br>Marketing2@bjfluidpower.in</p>

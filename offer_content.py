@@ -7,6 +7,7 @@
 import re
 
 DEFAULT_DELIVERY = "Within 4 Weeks"
+DEFAULT_OFFER_NOTE = "Hydraulic Oil, Electrical control panel, Pipes & Fittings are not in our scope."
 DEFAULT_MARGIN_FACTOR = 0.8   # sale price = sub total ÷ factor
 
 # IEC standard motor ratings, HP → kW
@@ -145,3 +146,15 @@ def build_offer(project_pack_type, power, bom_items, cost):
         "sale_price": float(cost.get("sale_price") or 0),
         "delivery": (cost.get("delivery") or DEFAULT_DELIVERY).strip(),
     }
+
+
+def offer_note(saved):
+    """Text for the offer's 'Note:' line (editable in Offer Notes on the Costing page).
+    Never saved → the standard scope note. Older projects whose notes don't mention
+    scope keep their text with the standard note added below it."""
+    saved = (saved or "").strip()
+    if not saved:
+        return DEFAULT_OFFER_NOTE
+    if "scope" not in saved.lower():
+        return saved + "\n" + DEFAULT_OFFER_NOTE
+    return saved

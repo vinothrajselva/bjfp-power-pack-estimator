@@ -118,9 +118,9 @@ def generate_offer_pdf(project, cylinders, power_data, bom_items, cost_data, off
         story.append(Spacer(1, 8))
 
     # ── Note ─────────────────────────────────────────────────────────────────
-    story.append(Paragraph(
-        "<b>Note:</b> Hydraulic Oil, Electrical control panel, Pipes &amp; "
-        "Fittings are not in our scope.", small))
+    from offer_content import offer_note
+    note = escape(offer_note(project.get("offer_notes") if isinstance(project, dict) else getattr(project, "offer_notes", None))).replace("\n", "<br/>")
+    story.append(Paragraph(f"<b>Note:</b> {note}", small))
     story.append(Spacer(1, 10))
 
     # ── Closing ──────────────────────────────────────────────────────────────

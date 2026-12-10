@@ -154,7 +154,8 @@
       <div class="card-header-green"><i class="bi bi-chat-text me-2"></i>Offer Notes (optional)</div>
       <div class="card-body">
         <textarea name="offer_notes" class="form-control" rows="3"
-                  placeholder="Any additional notes or scope clarifications for this offer…">{{ project.offer_notes or '' }}</textarea>
+                  placeholder="Any additional notes or scope clarifications for this offer…">{{ offer_note(project.offer_notes) }}</textarea>
+        <div class="form-text">Printed as the <b>Note:</b> at the end of the offer. Edit it as needed for this project.</div>
       </div>
     </div>
   </div>
