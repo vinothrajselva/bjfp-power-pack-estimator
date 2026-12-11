@@ -142,29 +142,29 @@ class OdooClient:
             raise RuntimeError(f"Odoo get_all_products failed: {e}")
 
     def search_customers(self, query="", limit=50):
-        """Search customers/companies by name or email. Returns list of dicts."""
-        domain = [["customer_rank", ">", 0]]
+        """Search customer companies AND their contact persons (a company may have
+        several people enquiring). Name is Odoo's "Company, Person" form."""
+        domain = ["|", ["customer_rank", ">", 0], ["commercial_partner_id.customer_rank", ">", 0]]
         if query:
-            domain.append("|")
-            domain.append(["name", "ilike", query])
-            domain.append(["email", "ilike", query])
+            domain += ["|", ["complete_name", "ilike", query], ["email", "ilike", query]]
         try:
             records = self.models.execute_kw(
                 self.db, self.uid, self.password,
                 "res.partner", "search_read",
                 [domain],
                 {
-                    "fields": ["id", "name", "email", "phone", "city"],
+                    "fields": ["id", "complete_name", "email", "phone", "city", "is_company"],
                     "limit": limit,
-                    "order": "name asc",
+                    "order": "complete_name asc",
                 }
             )
             return [{
                 "odoo_id": r["id"],
-                "name": r.get("name") or "",
+                "name": r.get("complete_name") or "",
                 "email": r.get("email") or "",
                 "phone": r.get("phone") or "",
                 "city": r.get("city") or "",
+                "is_company": bool(r.get("is_company")),
             } for r in records]
         except Exception as e:
             raise RuntimeError(f"Odoo search_customers failed: {e}")

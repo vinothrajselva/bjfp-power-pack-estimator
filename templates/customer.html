@@ -96,7 +96,7 @@ searchInput.addEventListener('input', () => {
           div.className = 'customer-search-result';
           const metaParts = [c.city, c.email].filter(Boolean);
           div.innerHTML = `
-            <div class="fw-semibold">${escHtml(c.name)}</div>
+            <div class="fw-semibold"><i class="bi ${c.is_company ? 'bi-building' : 'bi-person'} me-1 text-muted"></i>${escHtml(c.name)}</div>
             ${metaParts.length ? `<div class="meta">${escHtml(metaParts.join(' · '))}</div>` : ''}`;
           div.addEventListener('click', () => {
             searchInput.value = c.name;
