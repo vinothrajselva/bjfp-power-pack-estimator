@@ -161,6 +161,10 @@ with app.app_context():
     # ── Seed: Compact Power Pack Pricing catalog (first run only) ──────────
     cpp.seed_catalog()
 
+    # ── One-time BOM rule additions (1Ph + THM bell housing etc.) ─────────
+    import rule_seeds
+    rule_seeds.apply()
+
     # ── Seed: guided-call question tree (first run only) ───────────────────
     from models import ChatNode
     if ChatNode.query.count() == 0:
