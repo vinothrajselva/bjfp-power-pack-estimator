@@ -40,6 +40,39 @@ SEED_1PH_THM = [
 
 
 def apply():
+    _seed_1ph_thm()
+    _link_1ph_couplings()
+
+
+# 2026-12-11 — couplings created in Odoo by the user → link the name-only lines
+COUPLING_LINKS = {
+    "Drive Coupling-M28-11-17.5": (17778, "Drive Coupling-M28-11x17.5"),
+    "Drive Coupling-M28-14-17.5": (21084, "Drive Coupling-M28-14x17.5"),
+    "Drive Coupling-M28-19-17.5": (21085, "Drive Coupling-M28-19x17.5"),
+    "Drive Coupling-M28-24-17.5": (21086, "Drive Coupling-M28-24x17.5"),
+}
+
+
+def _link_1ph_couplings():
+    key = "seed:std_1ph_thm_couplings_linked"
+    if db.session.get(AiState, key):
+        return
+    for r in BomDependencyRule.query.filter(BomDependencyRule.name.like("STD: 1Ph bell housing%")).all():
+        deps, changed = [], False
+        for d in r.dependents or []:
+            d = dict(d)
+            if d.get("name") in COUPLING_LINKS and not d.get("odoo_id"):
+                d["odoo_id"], d["name"] = COUPLING_LINKS[d["name"]]
+                d["note"] = ""
+                changed = True
+            deps.append(d)
+        if changed:
+            r.dependents = deps
+    db.session.add(AiState(key=key, value="done"))
+    db.session.commit()
+
+
+def _seed_1ph_thm():
     key = "seed:std_1ph_thm_bell_housing"
     if db.session.get(AiState, key):
         return
