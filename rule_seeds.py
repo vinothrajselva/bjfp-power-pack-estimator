@@ -42,6 +42,61 @@ SEED_1PH_THM = [
 def apply():
     _seed_1ph_thm()
     _link_1ph_couplings()
+    _merge_qty_families()
+
+
+# 2026-12-11 — compact catalog: "…-1 No / -2 Nos …" options → one option with a Qty box
+QTY_FAMILIES = [
+    ("DC Valves", "DCVS", "with DC valve-Single Solenoid"),
+    ("DC Valves", "DCVD", "with DC valve-Double Solenoid"),
+    ("DC Valves", "DCVL", "with Lever Operated DCV (1 lever per spool)"),
+    ("TC Valves", "TCVAB", "with Modular Throttle Check valve-AB line"),
+    ("DPOC Valves", "DPOC", "with Dual Pilot Check valve"),
+    ("Special Addon", "DCBV", "Dual Counter Balance valve -30lpm"),
+    ("Special Addon", "CPB", "Double Blocking valve Block"),
+]
+
+
+def _merge_qty_families():
+    import re
+    from models import CppHeading, CppOption, Project
+    key = "seed:cpp_qty_box_families"
+    if db.session.get(AiState, key):
+        return
+    projects = [p for p in Project.query.all() if (p.cpp_config or {}).get("selections")]
+    for head_name, prefix, desc in QTY_FAMILIES:
+        h = CppHeading.query.filter_by(name=head_name).first()
+        if not h:
+            continue
+        fam = []
+        for o in h.options:
+            m = re.fullmatch(re.escape(prefix) + r"(\d+)", o.model_code or "")
+            if m:
+                fam.append((int(m.group(1)), o))
+        if not fam:
+            continue
+        fam.sort(key=lambda t: t[0])
+        n_keep, keep = fam[0]
+        if n_keep != 1:
+            continue                      # no "1" option — leave this family alone
+        for n, o in fam[1:]:
+            if not keep.components and o.components:
+                keep.components = [{**c, "qty": float(c.get("qty") or 1) / n} for c in o.components]
+            for p in projects:
+                cfg = dict(p.cpp_config)
+                sel = dict(cfg.get("selections") or {})
+                if str(sel.get(str(h.id))) == str(o.id):
+                    sel[str(h.id)] = keep.id
+                    qtys = dict(cfg.get("qtys") or {})
+                    qtys[str(h.id)] = n
+                    p.cpp_config = {**cfg, "selections": sel, "qtys": qtys}
+            if o.is_default:
+                keep.is_default = True
+            db.session.delete(o)
+        keep.qty_box = True
+        keep.description = desc
+    db.session.add(AiState(key=key, value="done"))
+    db.session.commit()
 
 
 # 2026-12-11 — couplings created in Odoo by the user → link the name-only lines

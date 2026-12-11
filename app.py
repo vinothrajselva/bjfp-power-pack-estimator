@@ -153,6 +153,9 @@ with app.app_context():
     if "product_config" not in proj_cols:
         db.session.execute(text("ALTER TABLE project ADD COLUMN product_config TEXT"))
         db.session.commit()
+    if "qty_box" not in table_cols("cpp_option"):
+        db.session.execute(text("ALTER TABLE cpp_option ADD COLUMN qty_box BOOLEAN DEFAULT FALSE"))
+        db.session.commit()
     if "odoo_sync" not in proj_cols:
         jtype = "JSON" if db.engine.dialect.name == "postgresql" else "TEXT"
         db.session.execute(text(f"ALTER TABLE project ADD COLUMN odoo_sync {jtype}"))
@@ -366,9 +369,16 @@ def _cpp_catalog_payload():
     return [{"id": h.id, "name": h.name, "is_dp": h.is_dp,
              "options": [{"id": o.id, "model_code": o.model_code,
                           "description": o.description, "is_default": o.is_default,
+                          "qty_box": bool(o.qty_box),
                           "n_components": len(o.components or [])}
                          for o in h.options]}
             for h in heads]
+
+
+@app.template_filter("regex_strip_qty")
+def regex_strip_qty(code):
+    """DPOC1 → DPOC, CPB01 → CPB (Qty-box options show the code without the qty)."""
+    return re.sub(r"\d+$", "", code or "") or code
 
 
 @app.route("/project/<int:pid>/cpp", methods=["GET", "POST"])
@@ -378,19 +388,17 @@ def cpp_pricing(pid):
     if request.method == "POST":
         try:
             selections = json.loads(request.form.get("selections") or "{}")
+            qtys = json.loads(request.form.get("qtys") or "{}")
         except ValueError:
-            selections = {}
+            selections, qtys = {}, {}
         if is_autosave():   # remember the choices; the BOM is built on "Build BOM & Continue"
-            opts = {o.id: o for o in CppOption.query.filter(
-                CppOption.id.in_([int(v) for v in selections.values() if v])).all()}
-            heads = CppHeading.query.order_by(CppHeading.position).all()
-            code = "-".join(opts[int(selections[str(h.id)])].model_code
-                            for h in heads if selections.get(str(h.id)) and int(selections[str(h.id)]) in opts)
-            project.cpp_config = {**(project.cpp_config or {}), "selections": selections, "model_code": code}
+            code = cpp.model_code_for(selections, qtys)
+            project.cpp_config = {**(project.cpp_config or {}), "selections": selections,
+                                  "qtys": qtys, "model_code": code}
             db.session.commit()
             return autosaved(model_code=code)
-        quote = cpp.build_quote(get_odoo_client(), selections)
-        project.cpp_config = {"selections": selections, "model_code": quote["model_code"]}
+        quote = cpp.build_quote(get_odoo_client(), selections, qtys)
+        project.cpp_config = {"selections": selections, "qtys": qtys, "model_code": quote["model_code"]}
         project.bom_items = cpp.quote_to_bom(quote)
         project.order_type = "cpp"
         project.pack_type = "compact"
@@ -408,14 +416,16 @@ def cpp_pricing(pid):
             sel = next((o["id"] for o in h["options"] if o["is_default"]), None)
         selections[str(h["id"])] = sel
     return render_template("cpp_pricing.html", project=project,
-                           catalog=catalog, selections=selections)
+                           catalog=catalog, selections=selections,
+                           qtys=(project.cpp_config or {}).get("qtys") or {})
 
 
 @app.route("/api/cpp/quote", methods=["POST"])
 def api_cpp_quote():
     data = request.get_json(force=True) or {}
     try:
-        return jsonify(cpp.build_quote(get_odoo_client(), data.get("selections") or {}))
+        return jsonify(cpp.build_quote(get_odoo_client(), data.get("selections") or {},
+                                       data.get("qtys") or {}))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -489,6 +499,7 @@ def cpp_option_edit(oid=None, heading_id=None):
         opt.model_code = code
         opt.description = request.form.get("description", "").strip()
         opt.components = comps
+        opt.qty_box = request.form.get("qty_box") == "on"
         if request.form.get("is_default") == "on":
             for o in heading.options:
                 o.is_default = False

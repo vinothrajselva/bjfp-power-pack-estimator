@@ -38,6 +38,11 @@
                  {% if opt and opt.is_default %}checked{% endif %}>
           <label class="form-check-label small" for="isDefault">Default</label>
         </div>
+        <div class="form-check ms-3" title="Configurator shows a Qty box; component qtys are multiplied and the model code ends with the qty (DPOC1 → DPOC3)">
+          <input class="form-check-input" type="checkbox" name="qty_box" id="qtyBox"
+                 {% if opt and opt.qty_box %}checked{% endif %}>
+          <label class="form-check-label small" for="qtyBox">Qty box</label>
+        </div>
       </div>
     </div>
   </div>

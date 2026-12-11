@@ -8,6 +8,7 @@ live from Odoo by product id; the local product cache is only a fallback.
 
 import json
 import os
+import re
 import time
 
 from database import db
@@ -130,9 +131,41 @@ def _needs_link(heading, opt, comps):
     return not comps or any(not c["linked"] for c in comps)
 
 
-def build_quote(client, selections):
-    """selections: {heading_id(str|int): option_id|None}. Returns rows, auto-added
-    dependents, full model code and total — all priced live from Odoo."""
+def option_qty(opt, qtys, heading_id):
+    """Qty chosen for a Qty-box option (1 for normal options)."""
+    if not opt or not opt.qty_box:
+        return 1
+    try:
+        return max(1, int(float((qtys or {}).get(str(heading_id)) or 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def coded(opt, n):
+    """Model code with the qty: DPOC1 + 3 → DPOC3, CPB01 + 2 → CPB02, DCVL1 + 4 → DCVL4."""
+    code = opt.model_code
+    if not opt.qty_box:
+        return code
+    m = re.search(r"(\d+)$", code)
+    if not m:
+        return f"{code}{n}"
+    return code[:m.start()] + str(n).zfill(len(m.group(1)))
+
+
+def model_code_for(selections, qtys):
+    heads = CppHeading.query.order_by(CppHeading.position).all()
+    parts = []
+    for h in heads:
+        oid = (selections or {}).get(str(h.id))
+        opt = CppOption.query.get(int(oid)) if oid else None
+        if opt and opt.heading_id == h.id:
+            parts.append(coded(opt, option_qty(opt, qtys, h.id)))
+    return "-".join(parts)
+
+
+def build_quote(client, selections, qtys=None):
+    """selections: {heading_id(str|int): option_id|None}; qtys: {heading_id: n} for Qty-box
+    options. Returns rows, auto-added dependents, full model code and total — priced live."""
     selections = {str(k): v for k, v in (selections or {}).items()}
     heads = CppHeading.query.order_by(CppHeading.position).all()
     chosen = []
@@ -157,9 +190,10 @@ def build_quote(client, selections):
     rows, items_for_rules, total = [], [], 0.0
     for h, o in chosen:
         comps, row_total = [], 0.0
+        n = option_qty(o, qtys, h.id)
         for c in (o.components if o else []) or []:
             p = prices.get(int(c["odoo_id"])) if c.get("odoo_id") else None
-            qty = float(c.get("qty") or 1)
+            qty = float(c.get("qty") or 1) * n
             unit = p["price"] if p else 0.0
             comps.append({"odoo_id": c.get("odoo_id"),
                           "name": p["name"] if p else c.get("name", ""),
@@ -173,7 +207,8 @@ def build_quote(client, selections):
         total += row_total
         rows.append({"heading_id": h.id, "heading": h.name, "is_dp": h.is_dp,
                      "option_id": o.id if o else None,
-                     "model_code": o.model_code if o else "",
+                     "qty_box": bool(o and o.qty_box), "qty": n,
+                     "model_code": coded(o, n) if o else "",
                      "description": o.description if o else "",
                      "components": comps, "price": round(row_total, 2),
                      "unpriced": _needs_link(h, o, comps)})

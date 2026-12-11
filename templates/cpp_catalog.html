@@ -53,7 +53,7 @@
         {% set n_linked = comps|selectattr('odoo_id')|list|length %}
         {% set is_none_opt = o.description in ('-', '') or o.description.lower().startswith('without') %}
         <tr>
-          <td class="fw-semibold">{{ o.model_code }}{% if o.is_default %} <span class="text-muted" title="Default selection">★</span>{% endif %}</td>
+          <td class="fw-semibold">{{ o.model_code }}{% if o.is_default %} <span class="text-muted" title="Default selection">★</span>{% endif %}{% if o.qty_box %} <span class="badge text-bg-light border" title="Configurator shows a Qty box">× Qty</span>{% endif %}</td>
           <td>{{ o.description }}</td>
           <td>
             {% for c in comps %}

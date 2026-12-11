@@ -80,6 +80,7 @@ class CppOption(db.Model):
     components = db.Column(db.JSON, default=list)
     position = db.Column(db.Integer, default=0)
     is_default = db.Column(db.Boolean, default=False)
+    qty_box = db.Column(db.Boolean, default=False)   # configurator shows a Qty box; code ends with the qty
 
 
 class ChatNode(db.Model):
