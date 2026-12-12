@@ -389,16 +389,18 @@ def cpp_pricing(pid):
         try:
             selections = json.loads(request.form.get("selections") or "{}")
             qtys = json.loads(request.form.get("qtys") or "{}")
+            extras = cpp.clean_extras(json.loads(request.form.get("extras") or "[]"))
         except ValueError:
-            selections, qtys = {}, {}
+            selections, qtys, extras = {}, {}, []
         if is_autosave():   # remember the choices; the BOM is built on "Build BOM & Continue"
             code = cpp.model_code_for(selections, qtys)
             project.cpp_config = {**(project.cpp_config or {}), "selections": selections,
-                                  "qtys": qtys, "model_code": code}
+                                  "qtys": qtys, "extras": extras, "model_code": code}
             db.session.commit()
             return autosaved(model_code=code)
-        quote = cpp.build_quote(get_odoo_client(), selections, qtys)
-        project.cpp_config = {"selections": selections, "qtys": qtys, "model_code": quote["model_code"]}
+        quote = cpp.build_quote(get_odoo_client(), selections, qtys, extras)
+        project.cpp_config = {"selections": selections, "qtys": qtys, "extras": extras,
+                              "model_code": quote["model_code"]}
         project.bom_items = cpp.quote_to_bom(quote)
         project.order_type = "cpp"
         project.pack_type = "compact"
@@ -417,7 +419,8 @@ def cpp_pricing(pid):
         selections[str(h["id"])] = sel
     return render_template("cpp_pricing.html", project=project,
                            catalog=catalog, selections=selections,
-                           qtys=(project.cpp_config or {}).get("qtys") or {})
+                           qtys=(project.cpp_config or {}).get("qtys") or {},
+                           extras=(project.cpp_config or {}).get("extras") or [])
 
 
 @app.route("/api/cpp/quote", methods=["POST"])
@@ -425,7 +428,7 @@ def api_cpp_quote():
     data = request.get_json(force=True) or {}
     try:
         return jsonify(cpp.build_quote(get_odoo_client(), data.get("selections") or {},
-                                       data.get("qtys") or {}))
+                                       data.get("qtys") or {}, data.get("extras") or []))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

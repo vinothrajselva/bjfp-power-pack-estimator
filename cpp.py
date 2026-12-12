@@ -163,9 +163,29 @@ def model_code_for(selections, qtys):
     return "-".join(parts)
 
 
-def build_quote(client, selections, qtys=None):
+def clean_extras(extras):
+    """Manually added items: [{odoo_id|None, name, code, qty, unit_price}] — drop blanks."""
+    out = []
+    for e in extras or []:
+        name = (e.get("name") or "").strip()
+        if not name and not e.get("odoo_id"):
+            continue
+        try:
+            qty = max(0.0, float(e.get("qty") or 1))
+            unit = max(0.0, float(e.get("unit_price") or 0))
+        except (TypeError, ValueError):
+            qty, unit = 1.0, 0.0
+        out.append({"odoo_id": int(e["odoo_id"]) if e.get("odoo_id") else None,
+                    "name": name, "code": (e.get("code") or "").strip(),
+                    "qty": qty, "unit_price": unit})
+    return out
+
+
+def build_quote(client, selections, qtys=None, extras=None):
     """selections: {heading_id(str|int): option_id|None}; qtys: {heading_id: n} for Qty-box
-    options. Returns rows, auto-added dependents, full model code and total — priced live."""
+    options; extras: manually added items. Returns rows, auto-added dependents, extras,
+    full model code and total — priced live."""
+    extras = clean_extras(extras)
     selections = {str(k): v for k, v in (selections or {}).items()}
     heads = CppHeading.query.order_by(CppHeading.position).all()
     chosen = []
@@ -185,6 +205,7 @@ def build_quote(client, selections, qtys=None):
     rules = active_rules_for("compact")   # this configurator only builds compact packs
     ids = {c.get("odoo_id") for o in picked for c in (o.components or [])}
     ids |= {d.get("odoo_id") for r in rules for d in (r.dependents or [])}
+    ids |= {e["odoo_id"] for e in extras if e["odoo_id"]}
     prices = odoo_prices(client, ids)
 
     rows, items_for_rules, total = [], [], 0.0
@@ -213,6 +234,18 @@ def build_quote(client, selections, qtys=None):
                      "components": comps, "price": round(row_total, 2),
                      "unpriced": _needs_link(h, o, comps)})
 
+    extra_rows = []   # manual items: Odoo-linked ones priced live, others at the typed price
+    for e in extras:
+        p = prices.get(e["odoo_id"]) if e["odoo_id"] else None
+        unit = p["price"] if p else e["unit_price"]
+        row = {"odoo_id": e["odoo_id"], "name": p["name"] if p else e["name"],
+               "code": p["code"] if p else e["code"], "qty": e["qty"],
+               "unit_price": round(unit, 2), "total": round(unit * e["qty"], 2),
+               "linked": bool(p)}
+        extra_rows.append(row)
+        total += unit * e["qty"]
+        items_for_rules.append({"odoo_id": e["odoo_id"], "qty": e["qty"], "name": row["name"]})
+
     dependents = []   # one line per rule dependent — never merged
     for d in compute_auto_lines(rules, items_for_rules, pump_flow_lpm(items_for_rules)):
         p = prices.get(int(d["odoo_id"])) if d.get("odoo_id") else None
@@ -229,7 +262,7 @@ def build_quote(client, selections, qtys=None):
         total += unit * qty
 
     model_code = "-".join(r["model_code"] for r in rows)
-    return {"rows": rows, "dependents": dependents, "model_code": model_code,
+    return {"rows": rows, "dependents": dependents, "extras": extra_rows, "model_code": model_code,
             "total": round(total, 2)}
 
 
@@ -242,6 +275,10 @@ def quote_to_bom(quote):
                           "qty": c["qty"], "unit_price": c["unit_price"], "total": c["total"],
                           "is_key": r["is_dp"], "auto_rule_id": None,
                           "auto_note": f'{r["heading"]}: {r["model_code"]}'})
+    for e in quote.get("extras") or []:
+        lines.append({"code": e["code"], "name": e["name"], "odoo_id": e["odoo_id"],
+                      "qty": e["qty"], "unit_price": e["unit_price"], "total": e["total"],
+                      "is_key": False, "auto_rule_id": None, "auto_note": "Added manually"})
     for d in quote["dependents"]:
         lines.append({"code": d["code"], "name": d["name"], "odoo_id": d["odoo_id"],
                       "qty": d["qty"], "unit_price": d["unit_price"], "total": d["total"],

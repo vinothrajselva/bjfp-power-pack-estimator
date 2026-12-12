@@ -17,6 +17,11 @@
   .dp-badge.dp { background: #e8f5e9; color: var(--bjfp-green); }
   .dp-badge.ndp { background: #f1f1ee; color: #888; }
   tr.loading td { opacity: .5; }
+  #extraResults { position:absolute; z-index:20; background:#fff; border:1px solid #ddd; border-radius:6px;
+                  max-height:260px; overflow-y:auto; width:100%; box-shadow:0 4px 12px rgba(0,0,0,.12); }
+  #extraResults div { padding:6px 10px; cursor:pointer; font-size:12.5px; border-bottom:1px solid #f1f1ee; }
+  #extraResults div:hover { background:#fff8e1; }
+  #extraResults .code { color:#888; font-size:11px; }
 </style>
 {% endblock %}
 {% block content %}
@@ -88,6 +93,26 @@
   </div>
 </div>
 
+<div class="card mb-3">
+  <div class="card-header-green"><i class="bi bi-plus-square me-2"></i>Manually added items</div>
+  <div class="card-body">
+    <div class="position-relative mb-2" style="max-width:560px">
+      <input type="text" class="form-control form-control-sm" id="extraSearch" autocomplete="off"
+             placeholder="Search Odoo product by name or code (type 2+ letters)…">
+      <div id="extraResults" style="display:none"></div>
+    </div>
+    <table class="table table-sm mb-0 cpp-table" id="extraTable" style="display:none">
+      <thead><tr><th>Item</th><th style="width:90px" class="text-end">Qty</th>
+        <th style="width:120px" class="text-end">Unit</th><th style="width:110px" class="text-end">Total</th><th style="width:40px"></th></tr></thead>
+      <tbody id="extraBody"></tbody>
+    </table>
+    <div class="text-muted mt-1" style="font-size:11.5px">
+      Odoo items are priced live from Odoo. Not in Odoo? Type the name, then click <em>Add as non-Odoo item</em> and enter the price.
+      Manual items also trigger BOM Auto-Add Rules.
+    </div>
+  </div>
+</div>
+
 <div class="alert alert-warning py-2" id="unpricedWarn" style="display:none;font-size:12.5px">
   <i class="bi bi-exclamation-triangle me-1"></i>
   Some selected options have no Odoo product linked yet, so they show ₹0:
@@ -98,6 +123,7 @@
 <form method="post" id="cppForm" data-autosave>
   <input type="hidden" name="selections" id="selectionsField">
   <input type="hidden" name="qtys" id="qtysField">
+  <input type="hidden" name="extras" id="extrasField">
   <div class="d-flex justify-content-between">
     <a href="{{ url_for('order_type', pid=project.id) }}" class="btn btn-outline-secondary">
       <i class="bi bi-arrow-left me-1"></i> Back
@@ -130,15 +156,88 @@ function currentQtys() {
   return q;
 }
 
+let extras = {{ extras|tojson }};
+
+function renderExtras(priced) {
+  const body = document.getElementById('extraBody');
+  document.getElementById('extraTable').style.display = extras.length ? '' : 'none';
+  body.innerHTML = extras.map((e, i) => {
+    const p = priced && priced[i];
+    const unit = p ? p.unit_price : e.unit_price;
+    const total = p ? p.total : (e.qty || 0) * (e.unit_price || 0);
+    return `<tr>
+      <td>${esc(p ? p.name : e.name)}${e.code ? ` <span class="text-muted">[${esc(e.code)}]</span>` : ''}
+          ${e.odoo_id ? '' : ' <em class="text-danger" style="font-size:11px">(not in Odoo)</em>'}
+          ${p && p.linked && p.unit_price === 0 ? ' <em class="text-warning" style="font-size:11px">₹0 cost in Odoo</em>' : ''}</td>
+      <td><input type="number" min="0" step="any" class="form-control form-control-sm text-end ex-qty" data-i="${i}" value="${e.qty}"></td>
+      <td>${e.odoo_id ? `<div class="text-end pt-1">${fmt(unit)}</div>`
+          : `<input type="number" min="0" step="any" class="form-control form-control-sm text-end ex-price" data-i="${i}" value="${e.unit_price}">`}</td>
+      <td class="text-end fw-semibold pt-2">${fmt(total)}</td>
+      <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 ex-del" data-i="${i}" title="Remove"><i class="bi bi-trash"></i></button></td>
+    </tr>`;
+  }).join('');
+}
+
+function addExtra(item) {
+  const same = item.odoo_id && extras.find(e => e.odoo_id === item.odoo_id);
+  if (same) same.qty = (parseFloat(same.qty) || 0) + 1;
+  else extras.push({odoo_id: item.odoo_id || null, name: item.name, code: item.code || '',
+                    qty: 1, unit_price: item.price || 0});
+  document.getElementById('extraSearch').value = '';
+  document.getElementById('extraResults').style.display = 'none';
+  renderExtras(); refresh();
+}
+
+let searchTimer = null, lastResults = [];
+document.getElementById('extraSearch').addEventListener('input', e => {
+  const q = e.target.value.trim(), box = document.getElementById('extraResults');
+  clearTimeout(searchTimer);
+  if (q.length < 2) { box.style.display = 'none'; return; }
+  searchTimer = setTimeout(() => {
+    fetch('/api/odoo-products/live?q=' + encodeURIComponent(q)).then(r => r.json()).then(rows => {
+      lastResults = Array.isArray(rows) ? rows : [];
+      box.innerHTML = lastResults.map((r, i) =>
+        `<div data-i="${i}">${esc(r.name)} <span class="code">${esc(r.code)}</span>
+           <span class="float-end" style="color:var(--bjfp-orange);font-weight:600">${fmt(r.price)}</span></div>`).join('')
+        + `<div data-custom="1" class="text-primary"><i class="bi bi-pencil me-1"></i>Add as non-Odoo item: “${esc(q)}”</div>`
+        + (rows.error ? `<div class="text-danger">${esc(rows.error)}</div>` : '');
+      box.style.display = '';
+    });
+  }, 300);
+});
+document.getElementById('extraResults').addEventListener('click', e => {
+  const d = e.target.closest('div[data-i],div[data-custom]');
+  if (!d) return;
+  if (d.dataset.custom) addExtra({name: document.getElementById('extraSearch').value.trim()});
+  else addExtra(lastResults[parseInt(d.dataset.i)]);
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('#extraSearch,#extraResults')) document.getElementById('extraResults').style.display = 'none';
+});
+document.getElementById('extraBody').addEventListener('change', e => {
+  const i = parseInt(e.target.dataset.i);
+  if (e.target.classList.contains('ex-qty')) extras[i].qty = Math.max(0, parseFloat(e.target.value) || 0);
+  if (e.target.classList.contains('ex-price')) extras[i].unit_price = Math.max(0, parseFloat(e.target.value) || 0);
+  refresh();
+});
+document.getElementById('extraBody').addEventListener('click', e => {
+  const b = e.target.closest('.ex-del');
+  if (!b) return;
+  extras.splice(parseInt(b.dataset.i), 1);
+  renderExtras(); refresh();
+});
+
 let reqSeq = 0;
 function refresh() {
   const sel = currentSelections(), qtys = currentQtys();
   document.getElementById('selectionsField').value = JSON.stringify(sel);
   document.getElementById('qtysField').value = JSON.stringify(qtys);
+  document.getElementById('extrasField').value = JSON.stringify(extras);
+  document.getElementById('extrasField').dispatchEvent(new Event('change', {bubbles: true}));
   document.querySelectorAll('#cppBody tr').forEach(tr => tr.classList.add('loading'));
   const my = ++reqSeq;
   fetch('/api/cpp/quote', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                           body: JSON.stringify({selections: sel, qtys: qtys})})
+                           body: JSON.stringify({selections: sel, qtys: qtys, extras: extras})})
     .then(r => r.json())
     .then(q => {
       if (my !== reqSeq) return;
@@ -167,6 +266,7 @@ function refresh() {
              <td class="text-end">${d.qty}</td><td class="text-end">${fmt(d.unit_price)}</td>
              <td class="text-end fw-semibold">${fmt(d.total)}</td></tr>`).join('');
       document.getElementById('depCard').style.display = q.dependents.length ? '' : 'none';
+      renderExtras(q.extras);
       document.getElementById('modelCode').textContent = q.model_code;
       document.getElementById('grandTotal').textContent = fmt(q.total);
       document.getElementById('priceSource').textContent =
@@ -179,6 +279,7 @@ function refresh() {
 
 document.querySelectorAll('.cpp-select').forEach(s => s.addEventListener('change', refresh));
 document.querySelectorAll('.cpp-qty').forEach(b => b.addEventListener('input', refresh));
+renderExtras();
 refresh();
 </script>
 {% endblock %}
