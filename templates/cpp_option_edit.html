@@ -14,6 +14,8 @@
   .pr-item .meta { color: #888; font-size: 11px; }
   .comp-row { border: 1px solid #e0e0dd; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fafaf8; }
   .link-state { font-size: 11px; }
+  .free-qty { font-size: 11px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+  .free-qty.ok { color: #2e7d32; } .free-qty.nil { color: #c62828; }
 </style>
 {% endblock %}
 {% block content %}
@@ -123,7 +125,7 @@ function addComp(c) {
             const d = document.createElement('div');
             d.className = 'pr-item';
             d.innerHTML = `<div class="fw-semibold">${esc(p.name)}</div>
-              <div class="meta">${esc(p.code || '-')} · ₹${p.price.toFixed(2)} · #${p.odoo_id}</div>`;
+              <div class="meta">${esc(p.code || '-')} · ₹${p.price.toFixed(2)} · #${p.odoo_id}${p.free_qty == null ? '' : `<span class="free-qty ${p.free_qty > 0 ? 'ok' : 'nil'}">Free: ${+(+p.free_qty).toFixed(2)}</span>`}</div>`;
             d.addEventListener('click', () => {
               input.value = p.name; hid.value = p.odoo_id; setState();
               results.style.display = 'none';

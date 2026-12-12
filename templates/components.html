@@ -290,7 +290,7 @@ function renderResults(products) {
       </div>
       <div class="d-flex justify-content-between">
         <span class="code">${escHtml(p.code || '-')} &nbsp;|&nbsp; ${escHtml(p.categ || '')}${tags}</span>
-        <span class="qty">Free: ${p.qty_available}</span>
+        <span class="qty">${p.free_qty == null ? 'On hand: ' + p.qty_available : 'Free: ' + +(+p.free_qty).toFixed(2)}</span>
       </div>`;
     div.addEventListener('click', () => {
       addRow({code: p.code || '', name: p.name, qty: 1, unit_price: p.price, odoo_id: p.odoo_id});
@@ -409,7 +409,7 @@ function paintStock() {
     if (!inp) return;
     const s = id ? STOCK[id] : undefined;
     inp.classList.toggle('no-stock', s !== undefined && s <= 0);
-    inp.title = s === undefined ? '' : (s <= 0 ? 'Not in stock in Odoo' : `In stock: ${+s.toFixed(2)}`);
+    inp.title = s === undefined ? '' : (s <= 0 ? 'No free stock in Odoo' : `Free qty: ${+s.toFixed(2)}`);
   });
 }
 async function checkStock() {

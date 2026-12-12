@@ -95,10 +95,11 @@ def odoo_prices(client, odoo_ids):
         try:
             rows = client.models.execute_kw(
                 client.db, client.uid, client.password, "product.product", "read",
-                [stale], {"fields": ["id", "name", "default_code", "standard_price"]})
+                [stale], {"fields": ["id", "name", "default_code", "standard_price", "free_qty"]})
             for r in rows:
                 info = {"name": r["name"], "code": r.get("default_code") or "",
-                        "price": float(r.get("standard_price") or 0), "source": "odoo"}
+                        "price": float(r.get("standard_price") or 0),
+                        "free_qty": float(r.get("free_qty") or 0), "source": "odoo"}
                 _price_cache[r["id"]] = (now, info)
                 out[r["id"]] = info
             stale = [i for i in stale if i not in out]
@@ -221,6 +222,7 @@ def build_quote(client, selections, qtys=None, extras=None):
                           "code": p["code"] if p else "",
                           "qty": qty, "unit_price": round(unit, 2),
                           "total": round(unit * qty, 2),
+                          "free_qty": p.get("free_qty") if p else None,
                           "linked": bool(p), "source": p["source"] if p else None})
             row_total += unit * qty
             items_for_rules.append({"odoo_id": c.get("odoo_id"), "qty": qty,
@@ -241,7 +243,7 @@ def build_quote(client, selections, qtys=None, extras=None):
         row = {"odoo_id": e["odoo_id"], "name": p["name"] if p else e["name"],
                "code": p["code"] if p else e["code"], "qty": e["qty"],
                "unit_price": round(unit, 2), "total": round(unit * e["qty"], 2),
-               "linked": bool(p)}
+               "free_qty": p.get("free_qty") if p else None, "linked": bool(p)}
         extra_rows.append(row)
         total += unit * e["qty"]
         items_for_rules.append({"odoo_id": e["odoo_id"], "qty": e["qty"], "name": row["name"]})

@@ -444,11 +444,12 @@ def api_odoo_products_live():
         rows = client.models.execute_kw(
             client.db, client.uid, client.password, "product.product", "search_read",
             [["|", ["name", "ilike", q], ["default_code", "ilike", q]]],
-            {"fields": ["id", "name", "default_code", "standard_price"], "limit": 25,
+            {"fields": ["id", "name", "default_code", "standard_price", "free_qty"], "limit": 25,
              "order": "name asc"})
         return jsonify([{"odoo_id": r["id"], "name": r["name"],
                          "code": r.get("default_code") or "",
-                         "price": float(r.get("standard_price") or 0)} for r in rows])
+                         "price": float(r.get("standard_price") or 0),
+                         "free_qty": float(r.get("free_qty") or 0)} for r in rows])
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -1062,63 +1063,51 @@ def power_calc(pid):
 # API: Gear Pump List
 # ────────────────────────────────────────────────────────────────────────────
 
+def _live_or_cached(name_like):
+    """Products whose name contains name_like: live from Odoo (with free qty), else the local copy."""
+    client = get_odoo_client()
+    if client:
+        try:
+            rows = client.models.execute_kw(
+                client.db, client.uid, client.password, "product.product", "search_read",
+                [[["name", "ilike", name_like]]],
+                {"fields": ["id", "name", "default_code", "standard_price", "free_qty"],
+                 "order": "name asc"})
+            out = [{"odoo_id": r["id"], "code": r.get("default_code") or "", "name": r["name"],
+                    "price": float(r.get("standard_price") or 0),
+                    "qty": float(r.get("free_qty") or 0)} for r in rows]
+            return sorted(out, key=lambda x: (-x["qty"], x["name"]))
+        except Exception:
+            pass
+    rows = (OdooProductCache.query.filter(OdooProductCache.name.ilike(f"%{name_like}%"))
+            .order_by(OdooProductCache.qty_available.desc(), OdooProductCache.name).all())
+    return [{"odoo_id": r.odoo_id, "code": r.default_code or "", "name": r.name,
+             "price": r.standard_price, "qty": r.qty_available} for r in rows]
+
+
 @app.route("/api/gear-pumps")
 def api_gear_pumps():
-    """Return gear pump products from Odoo cache with extracted displacement."""
+    """Gear pumps (live from Odoo, free qty) with displacement read from the name."""
     import re
     pattern = re.compile(r'(\d+\.?\d*)\s*cc\s*/?\s*rev', re.IGNORECASE)
     results = []
-
-    if OdooProductCache.query.count() > 0:
-        pumps = (OdooProductCache.query
-                 .filter(OdooProductCache.name.ilike('%gear pump%'))
-                 .order_by(OdooProductCache.qty_available.desc(), OdooProductCache.name)
-                 .all())
-        for p in pumps:
-            m = pattern.search(p.name)
-            if m:
-                results.append({
-                    "odoo_id":      p.odoo_id,
-                    "code":         p.default_code or "",
-                    "name":         p.name,
-                    "displacement": float(m.group(1)),
-                    "price":        p.standard_price,
-                    "qty":          p.qty_available,
-                })
+    for p in _live_or_cached("gear pump"):
+        m = pattern.search(p["name"])
+        if m:
+            results.append({**p, "displacement": float(m.group(1))})
 
     # Fallback: standard sizes if no Odoo gear pumps found
     if not results:
         for s in STANDARD_GEAR_PUMP_SIZES:
-            results.append({
-                "odoo_id":      None,
-                "code":         "",
-                "name":         f"Gear Pump - {s} cc/rev",
-                "displacement": s,
-                "price":        0,
-                "qty":          0,
-            })
-
+            results.append({"odoo_id": None, "code": "", "name": f"Gear Pump - {s} cc/rev",
+                            "displacement": s, "price": 0, "qty": 0})
     return jsonify(results)
 
 
 @app.route("/api/electric-motors")
 def api_electric_motors():
-    """Return electric motor products from Odoo cache."""
-    results = []
-    if OdooProductCache.query.count() > 0:
-        rows = (OdooProductCache.query
-                .filter(OdooProductCache.name.ilike('%ac motor%'))
-                .order_by(OdooProductCache.qty_available.desc(), OdooProductCache.name)
-                .all())
-        for r in rows:
-            results.append({
-                "odoo_id": r.odoo_id,
-                "code":    r.default_code or "",
-                "name":    r.name,
-                "price":   r.standard_price,
-                "qty":     r.qty_available,
-            })
-    return jsonify(results)
+    """AC motors (live from Odoo, free qty)."""
+    return jsonify(_live_or_cached("ac motor"))
 
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -1483,7 +1472,7 @@ def odoo_tag_names(client):
     return _TAG_CACHE["tags"]
 
 
-_LIVE_FIELDS = ["id", "name", "default_code", "standard_price", "qty_available",
+_LIVE_FIELDS = ["id", "name", "default_code", "standard_price", "qty_available", "free_qty",
                 "categ_id", "uom_id", "product_tag_ids", "additional_product_tag_ids"]
 
 
@@ -1492,6 +1481,7 @@ def _live_product_json(r, tag_names):
     return {"odoo_id": r["id"], "code": r.get("default_code") or "", "name": r.get("name") or "",
             "price": float(r.get("standard_price") or 0),
             "qty_available": float(r.get("qty_available") or 0),
+            "free_qty": float(r.get("free_qty") or 0),
             "categ": (r.get("categ_id") or [None, ""])[1],
             "uom": (r.get("uom_id") or [None, "Unit(s)"])[1],
             "tags": [tag_names.get(t, "") for t in tids if tag_names.get(t)]}
@@ -1499,7 +1489,7 @@ def _live_product_json(r, tag_names):
 
 @app.route("/api/stock")
 def api_stock():
-    """Live on-hand stock from Odoo for ?ids=1,2,3 → {odoo_id: qty_available}."""
+    """Live free stock (on hand minus reserved) from Odoo for ?ids=1,2,3 → {odoo_id: free_qty}."""
     ids = sorted({int(x) for x in request.args.get("ids", "").split(",") if x.strip().isdigit()})[:300]
     client = get_odoo_client()
     if not ids or client is None:
@@ -1507,10 +1497,10 @@ def api_stock():
     try:
         rows = client.models.execute_kw(client.db, client.uid, client.password, "product.product",
                                         "search_read", [[["id", "in", ids]]],
-                                        {"fields": ["id", "qty_available"]})
+                                        {"fields": ["id", "free_qty"]})
     except Exception as e:
         return jsonify(stock={}, error=str(e)), 502
-    return jsonify(stock={str(r["id"]): float(r.get("qty_available") or 0) for r in rows})
+    return jsonify(stock={str(r["id"]): float(r.get("free_qty") or 0) for r in rows})
 
 
 @app.route("/api/product-tags")
@@ -1558,6 +1548,18 @@ def api_search_products():
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
+    # Live Odoo search first, so products created after the last Odoo Sync are found too.
+    if client:
+        try:
+            rows = client.models.execute_kw(
+                client.db, client.uid, client.password, "product.product", "search_read",
+                [["|", ["name", "ilike", query], ["default_code", "ilike", query]]],
+                {"fields": _LIVE_FIELDS, "limit": limit, "order": "name asc"})
+            names = odoo_tag_names(client)
+            return jsonify([_live_product_json(r, names) for r in rows])
+        except Exception:
+            pass   # Odoo unreachable — fall back to the local copy below
+
     if OdooProductCache.query.count() > 0:
         like = f"%{query}%"
         rows = OdooProductCache.query.filter(
@@ -1572,6 +1574,7 @@ def api_search_products():
             "name": r.name,
             "price": r.standard_price,
             "qty_available": r.qty_available,
+            "free_qty": None,   # not in the local copy; filled live below
             "categ": r.categ_name,
             "uom": r.uom_name,
             "tags": [],
@@ -1582,13 +1585,14 @@ def api_search_products():
                 live = client.models.execute_kw(
                     client.db, client.uid, client.password, "product.product", "read",
                     [[o["odoo_id"] for o in out]],
-                    {"fields": ["standard_price", "product_tag_ids", "additional_product_tag_ids"]})
+                    {"fields": ["standard_price", "free_qty", "product_tag_ids", "additional_product_tag_ids"]})
                 names = odoo_tag_names(client)
                 by_id = {r["id"]: r for r in live}
                 for o in out:
                     r = by_id.get(o["odoo_id"])
                     if r:
                         o["price"] = float(r.get("standard_price") or 0)
+                        o["free_qty"] = float(r.get("free_qty") or 0)
                         tids = list(dict.fromkeys((r.get("product_tag_ids") or [])
                                                   + (r.get("additional_product_tag_ids") or [])))
                         o["tags"] = [names[t] for t in tids if t in names]

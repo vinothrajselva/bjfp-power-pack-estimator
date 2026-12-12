@@ -22,6 +22,8 @@
   #extraResults div { padding:6px 10px; cursor:pointer; font-size:12.5px; border-bottom:1px solid #f1f1ee; }
   #extraResults div:hover { background:#fff8e1; }
   #extraResults .code { color:#888; font-size:11px; }
+  .free-qty { font-size: 11px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+  .free-qty.ok { color: #2e7d32; } .free-qty.nil { color: #c62828; }
 </style>
 {% endblock %}
 {% block content %}
@@ -168,6 +170,7 @@ function renderExtras(priced) {
     return `<tr>
       <td>${esc(p ? p.name : e.name)}${e.code ? ` <span class="text-muted">[${esc(e.code)}]</span>` : ''}
           ${e.odoo_id ? '' : ' <em class="text-danger" style="font-size:11px">(not in Odoo)</em>'}
+          ${p && p.linked ? `${p.free_qty == null ? '' : `<span class="free-qty ${p.free_qty > 0 ? 'ok' : 'nil'}">Free: ${+(+p.free_qty).toFixed(2)}</span>`}` : ''}
           ${p && p.linked && p.unit_price === 0 ? ' <em class="text-warning" style="font-size:11px">₹0 cost in Odoo</em>' : ''}</td>
       <td><input type="number" min="0" step="any" class="form-control form-control-sm text-end ex-qty" data-i="${i}" value="${e.qty}"></td>
       <td>${e.odoo_id ? `<div class="text-end pt-1">${fmt(unit)}</div>`
@@ -197,7 +200,7 @@ document.getElementById('extraSearch').addEventListener('input', e => {
     fetch('/api/odoo-products/live?q=' + encodeURIComponent(q)).then(r => r.json()).then(rows => {
       lastResults = Array.isArray(rows) ? rows : [];
       box.innerHTML = lastResults.map((r, i) =>
-        `<div data-i="${i}">${esc(r.name)} <span class="code">${esc(r.code)}</span>
+        `<div data-i="${i}">${esc(r.name)} <span class="code">${esc(r.code)}</span>${r.free_qty == null ? '' : `<span class="free-qty ${r.free_qty > 0 ? 'ok' : 'nil'}">Free: ${+(+r.free_qty).toFixed(2)}</span>`}
            <span class="float-end" style="color:var(--bjfp-orange);font-weight:600">${fmt(r.price)}</span></div>`).join('')
         + `<div data-custom="1" class="text-primary"><i class="bi bi-pencil me-1"></i>Add as non-Odoo item: “${esc(q)}”</div>`
         + (rows.error ? `<div class="text-danger">${esc(rows.error)}</div>` : '');
@@ -254,7 +257,7 @@ function refresh() {
             + (c.qty !== 1 ? ` × ${c.qty}` : '')
             + (!c.linked ? ' — <em>not linked to Odoo</em>'
                : c.unit_price === 0 ? ' — <em class="text-warning">₹0 cost in Odoo</em>'
-               : ` — ${fmt(c.total)}`) + `</div>`;
+               : ` — ${fmt(c.total)}`) + `${c.free_qty == null ? '' : `<span class="free-qty ${c.free_qty > 0 ? 'ok' : 'nil'}">Free: ${+(+c.free_qty).toFixed(2)}</span>`}` + `</div>`;
         }).join('') || (r.unpriced ? '<span class="comp-line unlinked"><em>No Odoo components defined</em></span>' : '');
         tr.querySelector('.price').textContent = r.option_id ? fmt(r.price) : '';
         if (r.unpriced) unpriced.push(r.model_code);

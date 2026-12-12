@@ -9,6 +9,8 @@
   }
   .product-search-result:hover { background: #fff8e1; }
   .product-search-result .code { color: #888; font-size: 11px; }
+  .free-qty { font-size: 11px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+  .free-qty.ok { color: #2e7d32; } .free-qty.nil { color: #c62828; }
   .product-search-result .price { color: var(--bjfp-orange); font-weight: 600; }
   .picker-results {
     position: absolute; z-index: 1000; background: #fff;
@@ -290,7 +292,7 @@ function wireProductPicker(searchId, resultsId, hiddenIdField, hiddenDisplayFiel
                 <span class="fw-semibold">${escHtml(p.name)}</span>
                 <span class="price">₹${p.price.toFixed(2)}</span>
               </div>
-              <div class="code">${escHtml(p.code || '-')}</div>`;
+              <div class="code">${escHtml(p.code || '-')}${p.free_qty == null ? '' : `<span class="free-qty ${p.free_qty > 0 ? 'ok' : 'nil'}">Free: ${+(+p.free_qty).toFixed(2)}</span>`}</div>`;
             div.addEventListener('click', () => {
               input.value = p.name;
               if (hiddenIdField) document.getElementById(hiddenIdField).value = p.odoo_id;
@@ -386,7 +388,7 @@ function addDependentRow(dep) {
                 <span class="fw-semibold">${escHtml(p.name)}</span>
                 <span class="price">₹${p.price.toFixed(2)}</span>
               </div>
-              <div class="code">${escHtml(p.code || '-')}</div>`;
+              <div class="code">${escHtml(p.code || '-')}${p.free_qty == null ? '' : `<span class="free-qty ${p.free_qty > 0 ? 'ok' : 'nil'}">Free: ${+(+p.free_qty).toFixed(2)}</span>`}</div>`;
             div.addEventListener('click', () => {
               searchInput.value = p.name;
               odooIdInput.value = p.odoo_id;
