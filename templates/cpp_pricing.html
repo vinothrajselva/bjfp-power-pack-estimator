@@ -30,6 +30,20 @@
 {% import '_step_bar.html' as stepbar with context %}
 {{ stepbar.render('cpp', 'cpp') }}
 
+{% for n in sync_notes %}
+<div class="alert alert-warning py-2" style="font-size:12.5px"><i class="bi bi-exclamation-triangle me-1"></i>{{ n }}</div>
+{% endfor %}
+{% if power.pump_name or power.motor_name %}
+<div class="alert py-2 mb-3" style="background:#e3f2fd;border:1px solid #90caf9;font-size:12px">
+  <strong>From Power Calculation →</strong>
+  {% if power.pump_name %}&nbsp;Pump: <strong>{{ power.pump_name }}</strong>{% endif %}
+  {% if power.motor_name %}&nbsp;|&nbsp;Motor: <strong>{{ power.motor_name }}</strong>{% endif %}
+  {% if power.pump_flow %}&nbsp;|&nbsp;Flow: <strong>{{ '%.2f'|format(power.pump_flow) }} lpm</strong>{% endif %}
+  {% if power.manual_pressure_bar %}&nbsp;|&nbsp;Pressure: <strong>{{ power.manual_pressure_bar|round(1) }} Bar</strong>{% endif %}
+  &nbsp;<a href="{{ url_for('power_calc', pid=project.id) }}">change</a>
+</div>
+{% endif %}
+
 <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
   <div class="flex-grow-1">
     <div class="text-muted" style="font-size:11px">Model Code</div>
@@ -127,7 +141,7 @@
   <input type="hidden" name="qtys" id="qtysField">
   <input type="hidden" name="extras" id="extrasField">
   <div class="d-flex justify-content-between">
-    <a href="{{ url_for('order_type', pid=project.id) }}" class="btn btn-outline-secondary">
+    <a href="{{ url_for('power_calc', pid=project.id) }}" class="btn btn-outline-secondary">
       <i class="bi bi-arrow-left me-1"></i> Back
     </a>
     <button type="submit" class="btn btn-orange">

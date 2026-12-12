@@ -55,7 +55,7 @@
       </a>
     </div>
     <div class="col-md-3">
-      <a href="{{ url_for('cpp_pricing', pid=project.id) }}"
+      <a href="{{ url_for('start_cpp', pid=project.id) }}"
          class="order-type-card card h-100 p-3 d-block text-decoration-none">
         <span class="badge badge-green mb-2" style="width:fit-content">
           <i class="bi bi-stopwatch me-1"></i>Quick workout
@@ -64,9 +64,9 @@
           <i class="bi bi-ui-checks-grid me-2"></i>Compact Power Pack Pricing
         </div>
         <p class="text-muted mb-0" style="font-size:13px">
-          Pick each component from a dropdown (Series, Type, Motor, Pump, Tank, valves…).
-          The app builds the model code and full BOM — dependent items included — with
-          every price read live from Odoo.
+          First select the pump and motor with the power calculation, then pick the other
+          components from dropdowns (Type, Tank, valves…). The app builds the model code and
+          full BOM — dependent items included — with every price read live from Odoo.
         </p>
       </a>
     </div>

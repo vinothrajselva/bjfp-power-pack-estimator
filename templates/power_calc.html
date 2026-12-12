@@ -153,7 +153,7 @@
                          step="10" min="0" placeholder="rpm">
                   <span class="text-muted" style="font-size:11px">rpm</span>
                 </div>
-                <small class="text-muted">Typical: 1440 (4-pole), 960 (6-pole)</small>
+                <small class="text-muted">Typical: 1440 (4-pole), 960 (6-pole){% if is_cpp %}; DC motors 2600–3000 — set automatically from the motor name{% endif %}</small>
               </td>
             </tr>
             <tr style="background:#fff8e1">
@@ -252,7 +252,10 @@
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <!-- POWER PACK TYPE — decides which BOM auto-add rules apply              -->
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
-<div class="card mb-3" id="packTypeCard">
+{% if is_cpp %}
+<div class="alert alert-danger py-2" id="cppFlowWarn" style="display:none;font-size:12.5px"></div>
+{% endif %}
+<div class="card mb-3" id="packTypeCard" {% if is_cpp %}style="display:none"{% endif %}>
   <div class="card-header-orange"><i class="bi bi-box-seam me-2"></i>Power Pack Type
     <small class="fw-normal opacity-75 ms-2">decides which BOM auto-add rules apply</small></div>
   <div class="card-body">
@@ -261,7 +264,7 @@
         <label class="pack-opt card p-3 h-100" id="optCompact">
           <div class="d-flex align-items-center gap-2">
             <input type="radio" name="pack_type" value="compact" class="form-check-input mt-0"
-                   {% if project.pack_type == 'compact' %}checked{% endif %}>
+                   {% if project.pack_type == 'compact' or is_cpp %}checked{% endif %}>
             <strong>Compact Power Pack</strong>
             <span class="badge text-bg-light ms-auto">up to {{ compact_max|round|int }} lpm</span>
           </div>
@@ -347,11 +350,11 @@
 </div>
 
 <div class="d-flex justify-content-between">
-  <a href="{{ url_for('hyd_motors', pid=project.id) }}" class="btn btn-outline-secondary">
+  <a href="{{ url_for('order_type' if is_cpp else 'hyd_motors', pid=project.id) }}" class="btn btn-outline-secondary">
     <i class="bi bi-arrow-left me-1"></i> Back
   </a>
   <button type="submit" class="btn btn-orange">
-    <i class="bi bi-arrow-right me-1"></i> Save &amp; Next: Summary
+    <i class="bi bi-arrow-right me-1"></i> Save &amp; Next: {{ 'CPP Pricing' if is_cpp else 'Summary' }}
   </button>
 </div>
 </form>
@@ -527,6 +530,9 @@ function selectMotor(idx) {
   document.getElementById('f_motor_name').value    = m.name;
   document.getElementById('f_motor_code').value    = m.code || '';
   document.getElementById('f_motor_price').value   = m.price || 0;
+  const rpm = (m.name || '').match(/(\d{3,4})\s*RPM/i);   // e.g. DC Motor-…-3000RPM → pump speed
+  if (rpm) { document.getElementById('inp_speed').value = rpm[1]; recalcPower();
+             document.getElementById('inp_speed').dispatchEvent(new Event('input', {bubbles: true})); }
 
   const disp = document.getElementById('selectedMotorDisplay');
   disp.innerHTML = `<strong>${m.name}</strong>${m.code ? ' <span class="text-muted">('+m.code+')</span>' : ''} — <span style="color:var(--bjfp-green);font-weight:700">₹${(m.price||0).toFixed(0)}</span>`;
@@ -544,7 +550,7 @@ function filterMotors(q) {
   renderMotorTable(filtered);
 }
 
-fetch('/api/electric-motors')
+fetch('/api/electric-motors{{ "?all=1" if is_cpp else "" }}')
   .then(r => r.json())
   .then(data => {
     allMotors = data;
@@ -588,6 +594,13 @@ function updatePackType() {
   opt.classList.toggle('disabled', tooBig);
   msg.style.display = tooBig ? '' : 'none';
   msg.textContent = tooBig ? `Not possible — pump flow ${flow.toFixed(1)} lpm is above ${COMPACT_MAX} lpm.` : '';
+  const cppWarn = document.getElementById('cppFlowWarn');
+  if (cppWarn) {   // compact-only flow: keep compact, just warn
+    cppWarn.style.display = tooBig ? '' : 'none';
+    cppWarn.textContent = tooBig ? `Pump flow ${flow.toFixed(1)} lpm is above the compact limit of ${COMPACT_MAX} lpm — choose a smaller pump.` : '';
+    radio.disabled = false; opt.classList.remove('disabled'); msg.style.display = 'none';
+    return;
+  }
   if (tooBig && radio.checked) {
     radio.checked = false;
     document.querySelector('input[name=pack_type][value=standard]').checked = true;

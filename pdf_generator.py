@@ -56,7 +56,7 @@ def generate_offer_pdf(project, cylinders, power_data, bom_items, cost_data, off
         [Paragraph("<b>Project No:</b>", normal), project.get("project_no", ""),
          Paragraph("<b>Customer:</b>", normal), project.get("customer_name", "")],
         [Paragraph("<b>Ref No:</b>", normal), project.get("ref_no", ""),
-         Paragraph("<b>Qty:</b>", normal), str(project.get("qty", 1))],
+         Paragraph("<b>Qty:</b>", normal), f'{project.get("qty", 1)} Nos'],
     ]
     if project.get("product_name"):
         proj_data.append([Paragraph("<b>Product:</b>", normal),

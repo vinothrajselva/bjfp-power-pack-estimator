@@ -9,7 +9,7 @@
   ('components', 'Component Selection'), ('costing', 'Costing'), ('offer', 'Offer')
 ] %}
 {% set cpp_steps = [
-  ('customer', 'Customer'), ('order_type', 'Order Type'), ('cpp', 'CPP Pricing'),
+  ('customer', 'Customer'), ('order_type', 'Order Type'), ('power', 'Power Calculation'), ('cpp', 'CPP Pricing'),
   ('components', 'Component Selection'), ('costing', 'Costing'), ('offer', 'Offer')
 ] %}
 {% set steps = direct_steps if order_type == 'direct' else (cpp_steps if order_type == 'cpp' else full_steps) %}

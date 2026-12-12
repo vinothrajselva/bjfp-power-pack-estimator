@@ -362,7 +362,51 @@ def order_type(pid):
 
 # ────────────────────────────────────────────────────────────────────────────
 # Routes: Compact Power Pack Pricing (quick model-code configurator)
+# Flow: Order Type → Power Calculation (pump, power, motor) → CPP Pricing → Components
 # ────────────────────────────────────────────────────────────────────────────
+
+@app.route("/project/<int:pid>/start-cpp")
+def start_cpp(pid):
+    project = Project.query.get_or_404(pid)
+    project.order_type = "cpp"
+    project.pack_type = "compact"
+    db.session.commit()
+    return redirect(url_for("power_calc", pid=pid))
+
+
+def _sync_cpp_from_power(project, selections):
+    """Pre-select the CPP Pump and Motor options that match the pump/motor picked on
+    Power Calculation. Applied once per new pick, so a later change on the CPP page
+    stays. Returns notes for picks that have no matching catalog option."""
+    power = project.power_data or {}
+    cfg = dict(project.cpp_config or {})
+    sync = dict(cfg.get("power_sync") or {})
+    notes, changed = [], False
+    for key, label in (("pump", "pump"), ("motor", "motor")):
+        try:
+            oid = int(power.get(f"{key}_odoo_id") or 0)
+        except (TypeError, ValueError):
+            oid = 0
+        if not oid or sync.get(key) == oid:
+            continue
+        match = next((o for o in CppOption.query.all()
+                      if any(str(c.get("odoo_id") or "") == str(oid) for c in (o.components or []))),
+                     None)
+        if match:
+            selections[str(match.heading_id)] = match.id
+            sync[key] = oid
+            changed = True
+        else:
+            notes.append(f'The {label} chosen on Power Calculation ({power.get(f"{key}_name") or oid}) '
+                         f'is not linked to any option in the Compact PP Catalog — select the {label} '
+                         f'option below by hand, or link it in the catalog.')
+    if changed:
+        cfg.update(selections=selections, power_sync=sync,
+                   model_code=cpp.model_code_for(selections, cfg.get("qtys") or {}))
+        project.cpp_config = cfg
+        db.session.commit()
+    return notes
+
 
 def _cpp_catalog_payload():
     heads = CppHeading.query.order_by(CppHeading.position).all()
@@ -400,7 +444,8 @@ def cpp_pricing(pid):
             return autosaved(model_code=code)
         quote = cpp.build_quote(get_odoo_client(), selections, qtys, extras)
         project.cpp_config = {"selections": selections, "qtys": qtys, "extras": extras,
-                              "model_code": quote["model_code"]}
+                              "model_code": quote["model_code"],
+                              "power_sync": (project.cpp_config or {}).get("power_sync") or {}}
         project.bom_items = cpp.quote_to_bom(quote)
         project.order_type = "cpp"
         project.pack_type = "compact"
@@ -417,8 +462,10 @@ def cpp_pricing(pid):
         if sel is None:
             sel = next((o["id"] for o in h["options"] if o["is_default"]), None)
         selections[str(h["id"])] = sel
+    sync_notes = _sync_cpp_from_power(project, selections)
     return render_template("cpp_pricing.html", project=project,
-                           catalog=catalog, selections=selections,
+                           catalog=catalog, selections=selections, sync_notes=sync_notes,
+                           power=project.power_data or {},
                            qtys=(project.cpp_config or {}).get("qtys") or {},
                            extras=(project.cpp_config or {}).get("extras") or [])
 
@@ -1025,8 +1072,9 @@ def hyd_motors(pid):
 def power_calc(pid):
     project = Project.query.get_or_404(pid)
 
+    is_cpp = project.order_type == "cpp"
     if request.method == "POST":
-        pack_type = request.form.get("pack_type")
+        pack_type = "compact" if is_cpp else request.form.get("pack_type")
         if is_autosave():   # save what's there; the checks run on Next
             flow = calc_pump_flow(float(request.form.get("pump_displacement") or 0),
                                   float(request.form.get("pump_speed") or 1440))
@@ -1041,11 +1089,12 @@ def power_calc(pid):
                               float(request.form.get("pump_speed") or 1440))
         if pack_type == "compact" and flow > COMPACT_MAX_FLOW_LPM:
             flash(f"Compact power packs can't exceed {COMPACT_MAX_FLOW_LPM:g} lpm — this pump gives "
-                  f"{flow:.1f} lpm. Choose Standard, or a smaller pump.", "danger")
+                  f"{flow:.1f} lpm. " + ("Choose a smaller pump." if is_cpp
+                                         else "Choose Standard, or a smaller pump."), "danger")
             return redirect(url_for("power_calc", pid=pid))
         project.pack_type = pack_type
         save_power_data(project, request.form)
-        return redirect(url_for("summary", pid=pid))
+        return redirect(url_for("cpp_pricing" if is_cpp else "summary", pid=pid))
 
     motors_data = project.motor_data or []
     power = project.power_data or {}
@@ -1055,7 +1104,7 @@ def power_calc(pid):
     cyl_summary = calculate_power_summary(cyls, motors_data, 0.75) if cyls else {}
 
     return render_template("power_calc.html", project=project,
-                           power=power, cyl_summary=cyl_summary,
+                           power=power, cyl_summary=cyl_summary, is_cpp=is_cpp,
                            compact_max=COMPACT_MAX_FLOW_LPM)
 
 
@@ -1106,8 +1155,11 @@ def api_gear_pumps():
 
 @app.route("/api/electric-motors")
 def api_electric_motors():
-    """AC motors (live from Odoo, free qty)."""
-    return jsonify(_live_or_cached("ac motor"))
+    """AC motors (live from Odoo, free qty); ?all=1 adds DC motors (compact packs)."""
+    rows = _live_or_cached("ac motor")
+    if request.args.get("all"):
+        rows = sorted(rows + _live_or_cached("dc motor"), key=lambda x: (-x["qty"], x["name"]))
+    return jsonify(rows)
 
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -1391,7 +1443,8 @@ def components(pid):
         except Exception as e:
             flash(f"Couldn't apply auto-add rules: {e}", "warning")
 
-    return render_template("components.html", project=project,
+    tech = build_offer(project.pack_type, project.power_data, bom_items, project.cost_data)["tech"]
+    return render_template("components.html", project=project, tech=tech,
                            bom_items=bom_items, odoo_cfg=odoo_cfg,
                            cache_count=cache_count,
                            excluded_count=len(project.auto_excluded or []),

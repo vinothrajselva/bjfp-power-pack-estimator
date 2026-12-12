@@ -20,6 +20,25 @@ def _fmt(x):
     return f"{x:g}"
 
 
+_KW_HP = {}
+for _hp, _kw in _HP_KW.items():
+    _KW_HP.setdefault(_kw, _hp)   # first (most common) HP for each kW
+
+
+def nominal_hp(kw):
+    """Nameplate HP for a kW rating: 2.2 → 3, 0.75 → 1, 3.7 → 5 (not 2.95, 1.01, 4.96)."""
+    kw = float(kw or 0)
+    if kw in _KW_HP:
+        return _KW_HP[kw]
+    hp = kw / 0.746
+    return round(hp * 2) / 2 if hp >= 1 else round(hp, 2)
+
+
+def motor_power_text(kw, hp):
+    """'2.2 kW / 3 HP' — one line for the offer and the Component Selection header."""
+    return f"{_fmt(kw)} kW / {_fmt(hp)} HP"
+
+
 def motor_rating(name):
     """(kw, hp) from a motor name like 'AC Motor-3Ph-5HP-…' or 'DC Motor-2.2kW-…'; None if absent."""
     n = name or ""
@@ -30,7 +49,7 @@ def motor_rating(name):
     m = re.search(r"([\d.]+)\s*kW", n, re.I)
     if m:
         kw = float(m.group(1))
-        return kw, round(kw / 0.746, 2)
+        return kw, nominal_hp(kw)
     return None
 
 
@@ -104,6 +123,18 @@ def construction(bom_items):
     return out
 
 
+def tech_specs(kw, hp, flow, pressure):
+    """[(label, value, unit)] in offer order: motor power (one line), flow, pressure."""
+    tech = []
+    if kw:
+        tech.append(("Motor Power (Installed)", motor_power_text(kw, hp), "kW / HP"))
+    if flow:
+        tech.append(("Flow Rate", f"{flow:.2f}", "lpm"))
+    if pressure:
+        tech.append(("Pressure", f"{pressure:g}", "Bar"))
+    return tech
+
+
 def build_offer(project_pack_type, power, bom_items, cost):
     power = power or {}
     cost = cost or {}
@@ -113,18 +144,11 @@ def build_offer(project_pack_type, power, bom_items, cost):
         kw, hp = rating
     else:   # no motor picked — fall back to the calculated standard motor
         kw = float(power.get("std_motor_kw") or power.get("installed_kw") or 0)
-        hp = float(power.get("std_motor_hp") or power.get("installed_hp") or 0)
+        hp = nominal_hp(kw)
     flow = float(power.get("max_flow_lpm") or power.get("pump_flow") or 0)
     pressure = float(power.get("max_pressure_bar") or 0)
 
-    tech = []
-    if flow:
-        tech.append(("System Flow", f"{flow:.2f}", "LPM"))
-    if pressure:
-        tech.append(("System Pressure", f"{pressure:.1f}", "Bar"))
-    if kw:
-        tech.append(("Motor Power (Installed)", _fmt(kw), "kW"))
-        tech.append(("Motor Power (Installed)", _fmt(hp), "HP"))
+    tech = tech_specs(kw, hp, flow, pressure)
 
     groups = construction(bom_items)
     tank = next((d for lbl, ds in groups if lbl == "Oil Reservoir" for d in ds), "")
@@ -136,7 +160,7 @@ def build_offer(project_pack_type, power, bom_items, cost):
     if kw:
         intro += f", driven by a {_fmt(kw)} kW ({_fmt(hp)} HP) electric motor"
     if flow and pressure:
-        intro += f", delivering {flow:.1f} LPM at {pressure:.0f} bar"
+        intro += f", delivering {flow:.1f} lpm at {pressure:.0f} bar"
     intro += ". It is built with the following main components:"
 
     return {

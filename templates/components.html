@@ -35,6 +35,21 @@
 {% import '_step_bar.html' as stepbar with context %}
 {{ stepbar.render('components', project.order_type) }}
 
+{% if tech %}
+<div class="card mb-3">
+  <div class="card-header-green"><i class="bi bi-speedometer2 me-2"></i>Technical Specifications
+    <small class="fw-normal opacity-75 ms-2">shown on the offer</small></div>
+  <div class="card-body py-2">
+    <div class="d-flex flex-wrap gap-4">
+      {% for label, val, unit in tech %}
+      <div><div class="text-muted" style="font-size:11px">{{ label }}</div>
+        <div class="fw-bold" style="font-size:16px">{{ val }}{% if unit != 'kW / HP' %} <span class="text-muted fw-normal" style="font-size:12px">{{ unit }}</span>{% endif %}</div></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% if not odoo_cfg and cache_count == 0 %}
 <div class="alert alert-warning">
   <i class="bi bi-exclamation-triangle me-2"></i>
