@@ -144,7 +144,13 @@ class OdooClient:
     def search_customers(self, query="", limit=50):
         """Search customer companies AND their contact persons (a company may have
         several people enquiring). Name is Odoo's "Company, Person" form."""
-        domain = ["|", ["customer_rank", ">", 0], ["commercial_partner_id.customer_rank", ">", 0]]
+        # A new enquiry (CRM lead only, no quotation yet) has customer_rank = 0, so a
+        # rank-only filter hides it. Show everyone except pure suppliers and our own users.
+        domain = [
+            "|", ["commercial_partner_id.customer_rank", ">", 0],
+                 ["commercial_partner_id.supplier_rank", "=", 0],
+            ["user_ids", "=", False],
+        ]
         if query:
             domain += ["|", ["complete_name", "ilike", query], ["email", "ilike", query]]
         try:
