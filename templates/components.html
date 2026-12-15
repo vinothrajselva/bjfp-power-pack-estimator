@@ -169,10 +169,10 @@
           <th style="width:30px">★ Key</th>
           <th style="width:40px">#</th>
           <th style="width:120px">Item Code</th>
-          <th>Description</th>
-          <th style="width:70px">Qty</th>
-          <th style="width:100px">Unit Price (₹)</th>
-          <th style="width:100px">Total (₹)</th>
+          <th class="sort-th" data-sort="name" title="Click to sort">Description <i class="bi bi-arrow-down-up"></i></th>
+          <th class="sort-th" data-sort="qty" style="width:80px" title="Click to sort">Qty <i class="bi bi-arrow-down-up"></i></th>
+          <th class="sort-th" data-sort="unit_price" style="width:120px" title="Click to sort">Unit Price (₹) <i class="bi bi-arrow-down-up"></i></th>
+          <th class="sort-th" data-sort="total" style="width:110px" title="Click to sort">Total (₹) <i class="bi bi-arrow-down-up"></i></th>
           <th style="width:36px"></th>
         </tr>
       </thead>
@@ -369,7 +369,9 @@ function rowHtml(it) {
       ? `<div class="text-muted" style="font-size:10.5px;margin-top:2px">↳ ${escHtml(it.auto_rule_name || 'Rule')}${it.auto_trigger ? ' — for ' + escHtml(it.auto_trigger) : ''}</div>`
       : '';
   return `
-    <td class="text-center"><input type="checkbox" name="is_key[]" ${it.is_key ? 'checked' : ''} title="Key component (shown in offer)"></td>
+    <td class="text-center"><input type="checkbox" name="is_key[]" ${it.is_key ? 'checked' : ''}
+        title="Key component (shown in offer). Auto: ticked when unit price is above ₹100 — click to set it yourself.">
+      <input type="hidden" name="key_manual[]" value="${it.key_manual ? '1' : ''}"></td>
     <td class="text-center text-muted row-no"></td>
     <td><input type="text" name="item_code[]" value="${escHtml(it.code)}" class="form-control form-control-sm edit-field"></td>
     <td>
@@ -440,8 +442,23 @@ async function checkStock() {
   paintStock();
 }
 
+// ── Key: ticked automatically above ₹100 until the user sets it ─────────
+const KEY_PRICE_MIN = 100;
+function applyDefaultKey(tr) {
+  if (tr.querySelector('input[name="key_manual[]"]').value === '1') return;
+  const price = parseFloat(tr.querySelector('input[name="item_price[]"]').value) || 0;
+  tr.querySelector('input[name="is_key[]"]').checked = price > KEY_PRICE_MIN;
+}
+
 function wireRow(tr) {
   const isAuto = () => tr.classList.contains('auto-row');
+  applyDefaultKey(tr);
+  const keyBox = tr.querySelector('input[name="is_key[]"]');
+  keyBox.addEventListener('change', () => {
+    tr.querySelector('input[name="key_manual[]"]').value = '1';
+    keyBox.dispatchEvent(new Event('input', {bubbles: true}));   // autosave
+  });
+  tr.querySelector('input[name="item_price[]"]').addEventListener('input', () => applyDefaultKey(tr));
   tr.querySelectorAll('.edit-field').forEach(inp => {
     inp.addEventListener('input', () => {
       recalcRow(tr);
@@ -505,6 +522,7 @@ function rowData(tr) {
     qty: parseFloat(v('item_qty[]')) || 0, unit_price: parseFloat(v('item_price[]')) || 0,
     odoo_id: v('odoo_id[]') ? parseInt(v('odoo_id[]')) : null,
     is_key: tr.querySelector('input[name="is_key[]"]').checked,
+    key_manual: v('key_manual[]') === '1',
     auto_key: v('auto_key[]') || null, auto_locked: v('auto_locked[]') === '1',
     auto_rule_id: v('auto_rule[]') ? parseInt(v('auto_rule[]')) : null, auto_note: v('auto_note[]'),
     auto_rule_name: tr.dataset.ruleName || '', auto_trigger: tr.dataset.trigger || '',
@@ -590,6 +608,27 @@ function syncKeyValues() {
 }
 document.getElementById('bomForm').addEventListener('submit', syncKeyValues);
 document.getElementById('bomForm').addEventListener('autosave:before', syncKeyValues);
+
+// ── Sort by Description / Qty / Unit Price / Total (click again to reverse) ──
+let sortState = {key: null, dir: 1};
+document.querySelectorAll('.sort-th').forEach(th => {
+  th.style.cursor = 'pointer';
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    sortState = {key, dir: sortState.key === key ? -sortState.dir : 1};
+    const val = tr => {
+      const r = rowData(tr);
+      return key === 'name' ? r.name.toLowerCase() : key === 'total' ? r.qty * r.unit_price : r[key];
+    };
+    const rows = [...bomBody.querySelectorAll('tr')];
+    rows.sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * sortState.dir; });
+    rows.forEach(tr => bomBody.appendChild(tr));
+    document.querySelectorAll('.sort-th i').forEach(i => i.className = 'bi bi-arrow-down-up');
+    th.querySelector('i').className = sortState.dir === 1 ? 'bi bi-sort-up' : 'bi bi-sort-down';
+    renumberRows();
+    bomBody.dispatchEvent(new Event('input', {bubbles: true}));   // autosave the new order
+  });
+});
 
 document.getElementById('addBlankRow').addEventListener('click', () => {
   addRow({code: '', name: '', qty: 1, unit_price: 0});

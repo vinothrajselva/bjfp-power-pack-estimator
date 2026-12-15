@@ -25,6 +25,17 @@ def split_bom(bom_items):
     return main, auto
 
 
+KEY_PRICE_MIN = 100.0   # ₹ — lines costing more than this are Key components by default
+
+
+def apply_default_keys(lines):
+    """Key = unit price above ₹100, unless the user ticked/unticked the line (key_manual)."""
+    for l in lines or []:
+        if not l.get("key_manual"):
+            l["is_key"] = float(l.get("unit_price") or 0) > KEY_PRICE_MIN
+    return lines
+
+
 def reconcile(bom_items, pack_type, excluded, client, power=None, notices=None):
     """notices: optional list — messages for the user (e.g. 'pick the top plate') are appended."""
     main, existing = split_bom(bom_items or [])
@@ -48,7 +59,8 @@ def reconcile(bom_items, pack_type, excluded, client, power=None, notices=None):
     auto_lines = []
     for d in desired:
         prev = existing.get(d["auto_key"])
-        line = {**d, "is_key": bool(prev and prev.get("is_key")), "auto_locked": False}
+        line = {**d, "is_key": bool(prev and prev.get("is_key")), "auto_locked": False,
+                "key_manual": bool(prev and prev.get("key_manual"))}
         if prev and prev.get("auto_locked"):
             # user changed this line — keep their numbers, refresh only the reason text
             line.update({k: prev[k] for k in ("qty", "unit_price", "name", "code", "odoo_id")
@@ -63,7 +75,7 @@ def reconcile(bom_items, pack_type, excluded, client, power=None, notices=None):
         line.pop("rule_price", None)
         auto_lines.append(line)
 
-    out = main + auto_lines
+    out = apply_default_keys(main + auto_lines)
     for i, l in enumerate(out, 1):
         l["line"] = i
     return out

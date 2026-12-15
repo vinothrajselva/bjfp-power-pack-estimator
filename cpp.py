@@ -287,6 +287,8 @@ def quote_to_bom(quote):
                       "is_key": False, "auto_key": d["auto_key"], "auto_locked": False,
                       "auto_rule_id": d["rule_id"], "auto_rule_name": d["rule_name"],
                       "auto_trigger": d["trigger"], "auto_note": d["note"]})
+    from auto_bom import apply_default_keys
+    apply_default_keys(lines)
     for i, l in enumerate(lines, 1):
         l["line"] = i
     return lines

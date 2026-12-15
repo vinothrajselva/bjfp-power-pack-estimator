@@ -1360,6 +1360,7 @@ def components(pid):
         auto_locked = request.form.getlist("auto_locked[]")
         is_keys = request.form.getlist("is_key[]")  # checkbox values
         key_set = set(is_keys)
+        key_manual = request.form.getlist("key_manual[]")
 
         def _at(lst, i, default=""):
             return lst[i] if i < len(lst) else default
@@ -1379,6 +1380,7 @@ def components(pid):
                 "unit_price": price,
                 "total": round(qty * price, 2),
                 "is_key": str(i) in key_set,
+                "key_manual": _at(key_manual, i) == "1",
                 "auto_rule_id": int(auto_rule) if auto_rule else None,
                 "auto_note": _at(auto_notes, i),
             }
