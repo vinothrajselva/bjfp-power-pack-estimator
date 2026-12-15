@@ -80,7 +80,7 @@ def sweep(odoo_factory, force=False):
         return False
     _set_state("last_sweep", datetime.now().isoformat())
     db.session.commit()            # claim the sweep first so parallel requests skip it
-    since = datetime.utcnow() - timedelta(days=ACTIVE_DAYS)
+    since = datetime.now() - timedelta(days=ACTIVE_DAYS)
     projects = Project.query.filter(Project.updated_at >= since).all()
     for p in projects:
         check_project(p)

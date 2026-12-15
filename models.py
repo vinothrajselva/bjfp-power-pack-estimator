@@ -23,7 +23,7 @@ class OdooProductCache(db.Model):
     qty_available = db.Column(db.Float, default=0.0)
     categ_name = db.Column(db.String(200))
     uom_name = db.Column(db.String(100))
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.now)
 
 
 class BomDependencyRule(db.Model):
@@ -55,7 +55,7 @@ class BomDependencyRule(db.Model):
     # {odoo_id, code, name, price, qty, note}
     dependents = db.Column(db.JSON, default=list)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.now)
 
 
 class CppHeading(db.Model):
@@ -155,8 +155,8 @@ class Project(db.Model):
     cost_data = db.Column(db.JSON)           # design%, assembly%, testing%, margin, totals
     offer_notes = db.Column(db.Text)
     status = db.Column(db.String(50), default="draft")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 
 
 class AiChat(db.Model):
